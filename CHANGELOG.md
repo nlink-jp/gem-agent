@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.110.2] - 2026-11-30
+
 ### Fixed
 
 - `search_files` and `list_tree` keep their closing lines when a result hits
