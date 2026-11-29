@@ -280,7 +280,10 @@ func (r *Registry) listTree() *Tool {
 			}
 			out = truncate(strings.TrimRight(out, "\n"), OutputCap)
 			if f := strings.TrimRight(foot.String(), "\n"); f != "" {
-				out += "\n" + f
+				if out != "" {
+					out += "\n"
+				}
+				out += f
 			}
 			if n := rules.Note(); n != "" {
 				out = n + "\n" + out
@@ -498,7 +501,7 @@ func (r *Registry) searchFiles() *Tool {
 			// skip lines ride after the byte cap: a footer inside the
 			// capped text is the part the cap removes — a capped search
 			// then read as complete and lost the files the cage refused
-			// (ADR-0085 §2; issue #5, lagent e6e8f47).
+			// (ADR-0086 §3; issue #5, lagent e6e8f47).
 			var body string
 			var foot strings.Builder
 			if totalMatches == 0 {

@@ -51,6 +51,11 @@ func TestListTreeCancelledBeforeStartReportsPartial(t *testing.T) {
 	if strings.Contains(out, "(empty directory)") {
 		t.Errorf("an interrupted walk must not claim the directory is empty:\n%s", out)
 	}
+	// No row printed: the note is the whole result, not a blank line
+	// and then the note (the footers ride after the cap since #5).
+	if strings.HasPrefix(out, "\n") || strings.Contains(out, "\n\n") {
+		t.Errorf("a tree cancelled before any row starts with a blank line: %q", out)
+	}
 }
 
 // A live run carries no interruption note — the footer is the cut,
