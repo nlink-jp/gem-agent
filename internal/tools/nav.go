@@ -262,21 +262,30 @@ func (r *Registry) listTree() *Tool {
 					out = "(empty directory)"
 				}
 			}
+			// The cut lines and the tally ride after the byte cap: a
+			// footer inside the capped text is the part the cap removes,
+			// and a capped tree then reads as a whole one (issue #5,
+			// lagent e6e8f47).
+			var foot strings.Builder
 			if truncated != "" {
-				out += truncated + "\n"
+				foot.WriteString(truncated + "\n")
 			}
 			if interrupted {
 				// A partial tree is a result, never silently a whole
 				// one (ADR-0052's rule applied to ADR-0065's cut).
-				out += "[interrupted — the tree above is partial]\n"
+				foot.WriteString("[interrupted — the tree above is partial]\n")
 			}
 			if s := tally.summary(); s != "" {
-				out += s + "\n"
+				foot.WriteString(s + "\n")
+			}
+			out = truncate(strings.TrimRight(out, "\n"), OutputCap)
+			if f := strings.TrimRight(foot.String(), "\n"); f != "" {
+				out += "\n" + f
 			}
 			if n := rules.Note(); n != "" {
 				out = n + "\n" + out
 			}
-			return truncate(strings.TrimRight(out, "\n"), OutputCap), nil
+			return out, nil
 		},
 	}
 }
@@ -485,41 +494,48 @@ func (r *Registry) searchFiles() *Tool {
 			if filteredOut > 0 {
 				extra = fmt.Sprintf(", %d filtered by include", filteredOut)
 			}
-			var out string
+			// The match count, the cut lines, the refused names and the
+			// skip lines ride after the byte cap: a footer inside the
+			// capped text is the part the cap removes — a capped search
+			// then read as complete and lost the files the cage refused
+			// (ADR-0085 §2; issue #5, lagent e6e8f47).
+			var body string
+			var foot strings.Builder
 			if totalMatches == 0 {
-				out = fmt.Sprintf("no matches (%d files scanned%s)", filesScanned, extra)
+				body = fmt.Sprintf("no matches (%d files scanned%s)", filesScanned, extra)
 			} else {
-				out = b.String()
-				out += fmt.Sprintf("\n%d matches in %d files (%d scanned%s)", totalMatches, filesHit, filesScanned, extra)
+				body = b.String()
+				fmt.Fprintf(&foot, "\n%d matches in %d files (%d scanned%s)", totalMatches, filesHit, filesScanned, extra)
 				if capped {
-					out += fmt.Sprintf(" — stopped at the %d-line cap; narrow with path or include, or use mode=\"files\"", searchMatchCap)
+					fmt.Fprintf(&foot, " — stopped at the %d-line cap; narrow with path or include, or use mode=\"files\"", searchMatchCap)
 				}
 			}
 			if interrupted {
 				// What was found stays a result (the transcript keeps
 				// it for a resume); the cut is named, never silent.
-				out += fmt.Sprintf("\n[interrupted after %d files scanned — results above are partial]", filesScanned)
+				fmt.Fprintf(&foot, "\n[interrupted after %d files scanned — results above are partial]", filesScanned)
 			}
 			if unwalked > 0 {
-				out += fmt.Sprintf("\n[%d director%s had more than %d entries — the rest of each was not searched]", unwalked, plural(unwalked, "y", "ies"), DirEntryCap)
+				fmt.Fprintf(&foot, "\n[%d director%s had more than %d entries — the rest of each was not searched]", unwalked, plural(unwalked, "y", "ies"), DirEntryCap)
 			}
 			if len(refused) > 0 {
 				more := ""
 				if refusedAll > len(refused) {
 					more = fmt.Sprintf(" and %d more", refusedAll-len(refused))
 				}
-				out += fmt.Sprintf("\n[not read: %s%s — reading one needs the operator's approval]", strings.Join(refused, ", "), more)
+				fmt.Fprintf(&foot, "\n[not read: %s%s — reading one needs the operator's approval]", strings.Join(refused, ", "), more)
 			}
 			if s := skips.summary(); s != "" {
-				out += "\n" + s
+				foot.WriteString("\n" + s)
 			}
 			if s := tally.summary(); s != "" {
-				out += "\n" + s
+				foot.WriteString("\n" + s)
 			}
+			out := truncate(body, OutputCap) + foot.String()
 			if n := rules.Note(); n != "" {
 				out = n + "\n" + out
 			}
-			return truncate(out, OutputCap), nil
+			return out, nil
 		},
 	}
 }

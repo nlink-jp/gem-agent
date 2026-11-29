@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `search_files` and `list_tree` keep their closing lines when a result hits
+  the 20,000-byte output cap (#5). The match count, the "stopped at" lines,
+  the files the walk could not read (`[not read: … — reading one needs the
+  operator's approval]`, ADR-0085 §2) and the ignore and skip tallies were
+  appended before the cap and were the part it cut, so a capped search read
+  as complete. The body is now capped and those lines follow it (lagent
+  e6e8f47).
+
 ## [0.110.1] - 2026-11-28
 
 ### Changed
