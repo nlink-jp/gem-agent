@@ -159,6 +159,12 @@ type Agent struct {
 	// panel edit (issue #6; ADR-0072 §2.3). Guarded by mu with
 	// autoCompact.
 	compactGaveUp bool
+	// compactRearmed says the operator turned automatic compaction on
+	// from off: the failures counted before no longer apply, so the
+	// agent goroutine starts the count over at its next check. The count
+	// itself is the agent goroutine's, so the panel only leaves this
+	// mark (guarded by mu).
+	compactRearmed bool
 
 	// turnInput feeds the risk evaluator's instruction context
 	// (ADR-0038; every round since ADR-0054); turnRound feeds the
@@ -476,10 +482,10 @@ func (a *Agent) Reset() {
 // What Reset keeps is dropped here, because it belongs to the session
 // that ends (review round 4): data queued for the next turn (a
 // session_start attachment from the old session must not ride into
-// the new one's first turn), the late-return notes, the compaction
-// failure count and its one-time warning, and the dead-transcript
-// mark — the file that died is closed, and the new file has failed
-// nothing yet.
+// the new one's first turn), the late-return notes, and the
+// dead-transcript mark — the file that died is closed, and the new file
+// has failed nothing yet. The compaction failure state goes with the
+// history in both, Reset included (issue #6).
 func (a *Agent) Restart(log SessionLog) {
 	a.history = nil
 	a.compactedAt = 0
@@ -755,9 +761,22 @@ func (a *Agent) AutoCompact() bool {
 // made: the choice is kept across /clear, the give-up is not.
 func (a *Agent) SetAutoCompact(on bool) {
 	a.mu.Lock()
+	if on && !a.autoCompact {
+		a.compactRearmed = true
+	}
 	a.autoCompact = on
 	a.compactGaveUp = false
 	a.mu.Unlock()
+}
+
+// takeRearm reports, once, that the operator turned automatic
+// compaction back on since the agent goroutine last looked.
+func (a *Agent) takeRearm() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r := a.compactRearmed
+	a.compactRearmed = false
+	return r
 }
 
 // giveUpAutoCompact is the runtime's switch-off after repeated failures

@@ -223,6 +223,13 @@ func renderTranscript(msgs []llm.Message) string {
 // that dies because the summariser had a bad minute is worse than a turn
 // that runs on a full context.
 func (a *Agent) maybeAutoCompact(ctx context.Context) {
+	if a.takeRearm() {
+		// Turned back on by the operator: the failures that turned it
+		// off are not counted against the new attempt, or one failure
+		// would turn it off again.
+		a.compactFailures = 0
+		a.warnedNoCut = false
+	}
 	if !a.AutoCompact() || a.lastPrompt <= 0 {
 		return
 	}

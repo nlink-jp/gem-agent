@@ -1307,6 +1307,11 @@ a new hook) is an architecture change and takes the same rows as a
 - **Compaction fails safe** — on any summariser error the history is left
   untouched and the turn continues; auto-compaction switches itself off
   after two failures rather than paying for a failing call every round.
+  That switch-off is for the conversation only: `/clear` and a new session
+  undo it (`compactGaveUp`), while an operator's own panel switch-off is
+  kept; turning it back on in the panel starts the count over
+  (`compactRearmed`, read on the agent goroutine — the count is not under
+  `mu`).
 - **Auto-compaction needs the context window, and the window resolves
   asynchronously** — `resolveWindow` must run in *every* mode. It
   originally ran only on the interactive paths, so one-shot never knew

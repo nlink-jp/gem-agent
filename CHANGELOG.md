@@ -16,6 +16,9 @@
   this session" and ADR-0072 §2.3 assigns the switch to the session that
   ends, but only the failure count was reset. An operator's own switch-off on
   the settings panel is kept across `/clear`, like every other panel edit.
+  Turning it back on in the panel also starts the failure count over: before,
+  the two failures that turned it off were still counted, so one more failure
+  turned it off again.
 
 ## [0.110.1] - 2026-11-28
 

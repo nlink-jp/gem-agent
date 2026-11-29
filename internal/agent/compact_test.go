@@ -342,6 +342,24 @@ func TestAutoCompactGivesUpAfterRepeatedFailures(t *testing.T) {
 	if a.AutoCompact() {
 		t.Error("/clear turned on automatic compaction the operator had turned off")
 	}
+
+	// Turned back on in the panel: the failures that turned it off no
+	// longer count, or one more failure would turn it off again.
+	a.compactFailures = maxCompactFailures
+	a.giveUpAutoCompact()
+	a.SetAutoCompact(true)
+	a.lastPrompt = 0 // the check returns before compacting; the count is reset first
+	a.maybeAutoCompact(context.Background())
+	if a.compactFailures != 0 {
+		t.Errorf("after the panel turned it back on: failures=%d, want 0", a.compactFailures)
+	}
+	// Switching it on while already on is not a re-arm.
+	a.compactFailures = 1
+	a.SetAutoCompact(true)
+	a.maybeAutoCompact(context.Background())
+	if a.compactFailures != 1 {
+		t.Errorf("a no-op switch reset the count: failures=%d, want 1", a.compactFailures)
+	}
 }
 
 // The whole point of recording compactions: a resumed session must come
