@@ -152,6 +152,13 @@ type Agent struct {
 	compactedAt     int  // history length right after the last compaction
 	compactFailures int  // consecutive failures; two disables auto-compaction
 	warnedNoCut     bool // "nothing safe to compact" is said once, not per round
+	// compactGaveUp says the failures, not the operator, turned
+	// autoCompact off. The notice promises "off for this session", so
+	// Reset and Restart turn it back on; an operator's own switch on the
+	// settings panel clears the mark and is kept, like every other
+	// panel edit (issue #6; ADR-0072 §2.3). Guarded by mu with
+	// autoCompact.
+	compactGaveUp bool
 
 	// turnInput feeds the risk evaluator's instruction context
 	// (ADR-0038; every round since ADR-0054); turnRound feeds the
@@ -449,6 +456,11 @@ func (a *Agent) Reset() {
 	a.history = nil
 	a.compactedAt = 0
 	a.lastPrompt = 0
+	// The failures were against the conversation just discarded: a
+	// cleared history gets automatic compaction back (issue #6).
+	a.compactFailures = 0
+	a.warnedNoCut = false
+	a.restoreAutoCompact()
 	a.tag = guard.NewTagWithPrefix("tool_output")
 	a.mu.Lock()
 	a.epoch++
@@ -476,6 +488,10 @@ func (a *Agent) Restart(log SessionLog) {
 	a.pendingAtts = nil
 	a.compactFailures = 0
 	a.warnedNoCut = false
+	// The switch those failures turned off belongs to the session that
+	// ends too (ADR-0072 §2.3): resetting only the count left a new
+	// session running without automatic compaction (issue #6).
+	a.restoreAutoCompact()
 	a.mu.Lock()
 	a.epoch++
 	a.log = log
@@ -735,9 +751,32 @@ func (a *Agent) AutoCompact() bool {
 }
 
 // SetAutoCompact turns automatic compaction on or off (settings panel).
+// It is the operator's choice, so it replaces a switch-off the failures
+// made: the choice is kept across /clear, the give-up is not.
 func (a *Agent) SetAutoCompact(on bool) {
 	a.mu.Lock()
 	a.autoCompact = on
+	a.compactGaveUp = false
+	a.mu.Unlock()
+}
+
+// giveUpAutoCompact is the runtime's switch-off after repeated failures
+// (maxCompactFailures), marked so Reset and Restart can undo it.
+func (a *Agent) giveUpAutoCompact() {
+	a.mu.Lock()
+	a.autoCompact = false
+	a.compactGaveUp = true
+	a.mu.Unlock()
+}
+
+// restoreAutoCompact undoes giveUpAutoCompact, and nothing else: an
+// operator's own switch-off is not touched.
+func (a *Agent) restoreAutoCompact() {
+	a.mu.Lock()
+	if a.compactGaveUp {
+		a.autoCompact = true
+		a.compactGaveUp = false
+	}
 	a.mu.Unlock()
 }
 

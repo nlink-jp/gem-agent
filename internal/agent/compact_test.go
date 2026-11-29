@@ -315,6 +315,33 @@ func TestAutoCompactGivesUpAfterRepeatedFailures(t *testing.T) {
 	if offMsg == "" {
 		t.Error("auto-compaction switched itself off without saying so")
 	}
+	if a.AutoCompact() {
+		t.Fatal("auto-compaction still on after the failures")
+	}
+
+	// "Off for this session" (issue #6; ADR-0072 §2.3): a new session
+	// starts with automatic compaction back on and the count cleared.
+	a.Restart(&recordingLog{})
+	if !a.AutoCompact() || a.compactFailures != 0 {
+		t.Errorf("after Restart: auto=%v failures=%d, want on and 0", a.AutoCompact(), a.compactFailures)
+	}
+	// The in-place /clear (no new transcript could be opened) clears
+	// the conversation the failures were against, and the switch too.
+	a.compactFailures = maxCompactFailures
+	a.giveUpAutoCompact()
+	a.Reset()
+	if !a.AutoCompact() || a.compactFailures != 0 || a.warnedNoCut {
+		t.Errorf("after Reset: auto=%v failures=%d warned=%v, want on, 0, false", a.AutoCompact(), a.compactFailures, a.warnedNoCut)
+	}
+	// The operator's own switch-off on the panel is a choice, not a
+	// give-up, and is kept like every other panel edit.
+	a.giveUpAutoCompact()
+	a.SetAutoCompact(false)
+	a.Restart(&recordingLog{})
+	a.Reset()
+	if a.AutoCompact() {
+		t.Error("/clear turned on automatic compaction the operator had turned off")
+	}
 }
 
 // The whole point of recording compactions: a resumed session must come

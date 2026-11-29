@@ -11,6 +11,11 @@
   appended before the cap and were the part it cut, so a capped search read
   as complete. The body is now capped and those lines follow it (lagent
   e6e8f47).
+- Automatic compaction that turned itself off after repeated failures comes
+  back on after `/clear` and in a new session (#6). The notice says "off for
+  this session" and ADR-0072 §2.3 assigns the switch to the session that
+  ends, but only the failure count was reset. An operator's own switch-off on
+  the settings panel is kept across `/clear`, like every other panel edit.
 
 ## [0.110.1] - 2026-11-28
 
