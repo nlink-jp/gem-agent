@@ -1312,7 +1312,7 @@ a new hook) is an architecture change and takes the same rows as a
   kept; turning it back on in the panel starts the count over
   (`compactRearmed`, read on the agent goroutine — the count is not under
   `mu`).
-- **A call refused before Run returns `floorRefused`**, never `floorRan`:
+- **A refusal the runtime makes itself before Run returns `floorRefused`**, never `floorRan` (a gate or pre-tool hook denial keeps `floorRan` and is kept out of `ran` by its own `denied`/`hookDenied` flag):
   `ran` feeds the remote-fault ledger and the attach branches, and a
   refusal reported as a run cleared a remote tool's failure streak. A new
   pre-Run refusal in `execCallInner` (an unknown name, the ceiling) uses it.

@@ -316,8 +316,8 @@ func TestCredentialReadsAreOperatorOnly(t *testing.T) {
 	if v := Classify("file_info", false, map[string]any{"paths": []any{"README.md", ".env.example"}}, proj, ""); v.Tier != Safe {
 		t.Errorf("file_info batch without a credential = %v (%s), want safe", v.Tier, v.Reason)
 	}
-	// The walks never prompt: they withhold the entry and report the
-	// count inside the result instead (ADR-0085 §2).
+	// The walks never prompt: a credential file is refused by the walk
+	// and named in the result instead (ADR-0086 §3).
 	for _, tool := range []string{"search_files", "list_tree", "list_files"} {
 		if v := Classify(tool, false, map[string]any{"path": ".ssh", "pattern": "x"}, proj, ""); v.Tier != Safe {
 			t.Errorf("%s on a credential dir = %v (%s), want safe (the walk withholds and counts)", tool, v.Tier, v.Reason)

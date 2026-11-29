@@ -1828,9 +1828,11 @@ const (
 	floorRan floorState = iota
 	floorInterrupted
 	floorAbandoned
-	// floorRefused: the runtime answered before the tool's Run was
-	// reached (an unknown or unloaded name, unparsed arguments, a call
-	// that names no lane, the ceiling). The call is not an outcome of the
+	// floorRefused: the runtime's own refusal before the tool's Run was
+	// reached (an unknown or unloaded name, a call that names no lane,
+	// the ceiling). A gate or pre-tool hook denial is refused before Run
+	// too, but carries its own flag (denied, hookDenied) and keeps
+	// floorRan. The call is not an outcome of the
 	// tool, so it is not "ran" — before this state those refusals
 	// reported floorRan, and one between two identical failures of a
 	// remote tool cleared that tool's fault streak (release review).
