@@ -780,12 +780,20 @@ func (a *Agent) takeRearm() bool {
 }
 
 // giveUpAutoCompact is the runtime's switch-off after repeated failures
-// (maxCompactFailures), marked so Reset and Restart can undo it.
-func (a *Agent) giveUpAutoCompact() {
+// (maxCompactFailures), marked so Reset and Restart can undo it. It
+// reports whether it switched off: an operator who turned automatic
+// compaction back on while the failing call was out has the last word —
+// the re-arm mark is still pending, and the next check starts the count
+// over (release review).
+func (a *Agent) giveUpAutoCompact() bool {
 	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.compactRearmed {
+		return false
+	}
 	a.autoCompact = false
 	a.compactGaveUp = true
-	a.mu.Unlock()
+	return true
 }
 
 // restoreAutoCompact undoes giveUpAutoCompact, and nothing else: an

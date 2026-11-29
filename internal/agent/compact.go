@@ -259,8 +259,7 @@ func (a *Agent) maybeAutoCompact(ctx context.Context) {
 		}
 		a.compactFailures++
 		msg := fmt.Sprintf(a.msgs.CompactFailedFmt, err)
-		if a.compactFailures >= maxCompactFailures {
-			a.giveUpAutoCompact()
+		if a.compactFailures >= maxCompactFailures && a.giveUpAutoCompact() {
 			msg += a.msgs.CompactOffSuffix
 		}
 		a.notify(msg)

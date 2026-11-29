@@ -360,6 +360,21 @@ func TestAutoCompactGivesUpAfterRepeatedFailures(t *testing.T) {
 	if a.compactFailures != 1 {
 		t.Errorf("a no-op switch reset the count: failures=%d, want 1", a.compactFailures)
 	}
+
+	// Switched back on by the operator while a failing compaction was
+	// out: the give-up does not override that, and the pending re-arm
+	// starts the count over at the next check.
+	a.SetAutoCompact(false)
+	a.SetAutoCompact(true) // the mark is pending: no check has run since
+	if a.giveUpAutoCompact() || !a.AutoCompact() {
+		t.Errorf("the give-up overrode the operator's switch-on: auto=%v", a.AutoCompact())
+	}
+	if !a.takeRearm() {
+		t.Error("the re-arm mark was lost")
+	}
+	if !a.giveUpAutoCompact() || a.AutoCompact() {
+		t.Error("with no re-arm pending, the give-up must switch it off")
+	}
 }
 
 // The whole point of recording compactions: a resumed session must come

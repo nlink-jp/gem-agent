@@ -19,6 +19,8 @@
   Turning it back on in the panel also starts the failure count over: before,
   the two failures that turned it off were still counted, so one more failure
   turned it off again.
+  A give-up that lands while the operator is turning it back on no longer
+  overrides them.
 - A call the runtime refuses before the tool runs (an unknown or unloaded
   tool, a call that names no lane, read-only) no longer clears a remote
   tool's run of identical failures, so the "same error N times in a row" note
