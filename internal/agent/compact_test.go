@@ -375,6 +375,22 @@ func TestAutoCompactGivesUpAfterRepeatedFailures(t *testing.T) {
 	if !a.giveUpAutoCompact() || a.AutoCompact() {
 		t.Error("with no re-arm pending, the give-up must switch it off")
 	}
+
+	// Switched off by the operator while the failing call was out: that
+	// is the operator's switch-off, not a give-up, and /clear keeps it.
+	a.Reset()
+	if !a.AutoCompact() {
+		t.Fatal("setup: Reset did not undo the give-up")
+	}
+	a.SetAutoCompact(false)
+	if a.giveUpAutoCompact() {
+		t.Error("the give-up claimed an operator's switch-off")
+	}
+	a.Reset()
+	a.Restart(&recordingLog{})
+	if a.AutoCompact() {
+		t.Error("/clear undid a switch-off the operator made during a failing compaction")
+	}
 }
 
 // The whole point of recording compactions: a resumed session must come

@@ -1309,7 +1309,9 @@ a new hook) is an architecture change and takes the same rows as a
   after two failures rather than paying for a failing call every round.
   That switch-off is for the conversation only: `/clear` and a new session
   undo it (`compactGaveUp`), while an operator's own panel switch-off is
-  kept; turning it back on in the panel starts the count over
+  kept; turning it back on in the panel starts the count and the one-time
+  warning over, and a give-up never overrides a panel switch made while
+  the failing call was out
   (`compactRearmed`, read on the agent goroutine — the count is not under
   `mu`).
 - **A refusal the runtime makes itself before Run returns `floorRefused`**, never `floorRan` (a gate or pre-tool hook denial keeps `floorRan` and is kept out of `ran` by its own `denied`/`hookDenied` flag):
