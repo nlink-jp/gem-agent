@@ -55,4 +55,9 @@ func TestOtherRefusalsBeforeRunAreNotRan(t *testing.T) {
 		check(t, a, call) // the lift is asked and declined
 		check(t, a, call) // declined already this turn: refused unasked
 	})
+	t.Run("ceiling, declined with a reason", func(t *testing.T) {
+		a, _ := newAgent(t, &mockBackend{}, &denyWithReasonGate{reason: "not now"}, 5)
+		a.SetReadOnly(true, "operator")
+		check(t, a, llm.ToolCall{ID: "w", Name: "write_file", Args: map[string]any{"path": "x.txt", "content": "data"}})
+	})
 }

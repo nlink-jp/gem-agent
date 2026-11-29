@@ -320,7 +320,7 @@ func TestCredentialReadsAreOperatorOnly(t *testing.T) {
 	// and named in the result instead (ADR-0086 §3).
 	for _, tool := range []string{"search_files", "list_tree", "list_files"} {
 		if v := Classify(tool, false, map[string]any{"path": ".ssh", "pattern": "x"}, proj, ""); v.Tier != Safe {
-			t.Errorf("%s on a credential dir = %v (%s), want safe (the walk withholds and counts)", tool, v.Tier, v.Reason)
+			t.Errorf("%s on a credential dir = %v (%s), want safe (the walk refuses and names it)", tool, v.Tier, v.Reason)
 		}
 	}
 	// The verdict is a floor the ladder reads (OperatorOnly), not Block:
