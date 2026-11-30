@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.110.4] - 2026-11-30
+
 ### Fixed
 
 - `/settings` credits the session when automatic compaction was switched
@@ -10,7 +12,9 @@
   source of the configured value (`config.toml` or `default`), as if the
   configuration said `false`. The row now follows the live value like the
   approval and read-only rows: `session` while it differs from startup, the
-  configured source again once `/clear` restores it.
+  configured source again once it is back at its startup value — after
+  `/clear` restores it, or after you switch it off and on again in the
+  panel (which read `session` before).
 
 ## [0.110.3] - 2026-11-30
 
