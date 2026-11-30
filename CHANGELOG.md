@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.110.6] - 2026-11-30
+
 ### Fixed
 
 - `gem-agent sessions` shows each session's first message with its control
