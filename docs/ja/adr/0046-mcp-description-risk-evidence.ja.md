@@ -123,3 +123,20 @@ MCP annotations（`readOnlyHint` など）は現在クライアントが取得�
   せよ」）はエスカレートし、モデル自身がそのテキストを injection の
   試みと名指しした。散文で承認は買えず、正直な意味論が推測を
   終わらせる。
+
+## 改訂（2026-11-30）: description を 1 行に畳む
+
+評価器が読むペイロードはラベル付きの行の並び — `tool:`、`arguments:`、
+`operator risk rules:`、`operator instruction (this turn):` — で、§1 は
+description を改行ごと追加していた。そのため description は自前の節を
+書けた: 偽の `arguments:` 行や、偽の `operator instruction (this turn):`
+行である。後者はベースライン回（ADR-0081）では本物の指示が加わらないので
+単独で立つ。ノンスラップは助けにならない: ラップの内側はラベルも含めて
+すべてデータで、偽の行も本物の行と同じだけデータだった。
+
+description はクリップの前に 1 行に畳む: 改行を含む空白の連なりは空白
+1 つになり、制御文字と書式文字は除く（`tools.OneLine`）。description は
+ラベル付きの自分の行にとどまり、その全体に §2 の「事実ではなく主張」が
+かかる。lagent #3 で見つけた: サーバの `instructions` がランタイム事実の
+目録に自前の行を書き込めた件である。同じ畳み方で `mcp_load` の一覧も
+ツールごとに 1 行に保つ。

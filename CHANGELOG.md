@@ -12,6 +12,13 @@
   with a newline could add lines of its own to the list, such as a tool the
   server does not have. The description is now folded to one line first
   (found with lagent #3).
+- An MCP tool's description can no longer write a section of the risk
+  reviewer's input. The reviewer reads labelled lines (`tool:`,
+  `arguments:`, `operator instruction (this turn):` …), and the
+  description was added with its newlines, so a server could put a forged
+  operator instruction there — on the baseline round, the only one the
+  reviewer would see. It is folded to one line before it is clipped
+  (ADR-0046, amended).
 
 ### Changed
 

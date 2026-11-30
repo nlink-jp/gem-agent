@@ -9,6 +9,7 @@ import (
 	"github.com/nlink-jp/gem-agent/internal/llm"
 	"github.com/nlink-jp/gem-agent/internal/risk"
 	"github.com/nlink-jp/gem-agent/internal/session"
+	"github.com/nlink-jp/gem-agent/internal/tools"
 	"github.com/nlink-jp/nlk/guard"
 	"github.com/nlink-jp/nlk/jsonfix"
 )
@@ -311,7 +312,11 @@ func (a *Agent) evaluateRisk(ctx context.Context, tc llm.ToolCall, withContext b
 	if strings.HasPrefix(tc.Name, "mcp__") {
 		if tool, ok := a.registry.Get(tc.Name); ok {
 			if desc := strings.TrimSpace(tool.Description); desc != "" {
-				payload += "\ntool self-description (published by the MCP server): " + clipRunes(desc, riskDescriptionCap)
+				// Folded to one line (lagent #3): the payload is labelled
+				// lines, and a description with a newline could write a
+				// section of its own — a forged operator instruction, alone
+				// on the baseline round, where no real one is.
+				payload += "\ntool self-description (published by the MCP server): " + clipRunes(tools.OneLine(desc), riskDescriptionCap)
 				prompt += riskEvalDescriptionAddendum
 			}
 		}

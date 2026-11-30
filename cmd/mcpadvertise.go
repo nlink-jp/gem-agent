@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/nlink-jp/gem-agent/internal/agent"
 	"github.com/nlink-jp/gem-agent/internal/llm"
@@ -495,27 +494,9 @@ func (a *mcpAdvertiser) PromptLines() []string {
 func toolLine(registry *tools.Registry, server, name string) string {
 	desc := ""
 	if t, ok := registry.Get(name); ok {
-		desc = firstSentence(oneLine(strings.TrimPrefix(t.Description, "[MCP:"+server+"] ")))
+		desc = firstSentence(tools.OneLine(strings.TrimPrefix(t.Description, "[MCP:"+server+"] ")))
 	}
 	return fmt.Sprintf("  - %s: %s", name, clipRunes(desc, catalogSentenceCap))
-}
-
-// oneLine reduces a server's text to one line of printable runes: every
-// run of whitespace, a newline included, becomes one space, and control
-// and format runes are dropped. firstSentence ends a sentence only at
-// ". ", so this runs first (lagent #3: a server's text with a newline
-// wrote lines of its own into a list the runtime writes).
-func oneLine(s string) string {
-	s = strings.Map(func(r rune) rune {
-		switch {
-		case unicode.IsSpace(r):
-			return ' '
-		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
-			return -1
-		}
-		return r
-	}, s)
-	return strings.Join(strings.Fields(s), " ")
 }
 
 // registerMCPLoadTool registers mcp_load (ADR-0083 §4). The load is
