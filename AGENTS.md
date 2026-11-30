@@ -616,6 +616,10 @@ a new hook) is an architecture change and takes the same rows as a
   round). The librarian reads server text, so its answer is folded too.
   Fold before `firstSentence` or a clip; the nonce wrap does not stop it,
   since the forged line is inside the wrap like the real ones.
+  The model's own text is held to the same rule where it rides such a
+  line: the activity trace (`turnCalls`, the progress reviewer's evidence)
+  and the loop's detail are folded where they are recorded, and the
+  reviewer's reason before it joins the operator's question.
 - **Context hooks inject DATA, never instructions or typed input**
   (ADR-0069) — `session_start` (startup / resume / `/clear`) and
   `user_prompt_submit` output rides the next turn as a `hook`

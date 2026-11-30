@@ -1104,7 +1104,15 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			// reads it — the loop trigger's evidence must show the
 			// repetition it is escalating (review round 3).
 			callDetail, callPurpose := a.Describe(tc)
-			a.turnCalls = append(a.turnCalls, tc.Name+" "+callDetail)
+			// The trace and the loop's detail ride lines the runtime
+			// writes — the reviewer's evidence and the operator's
+			// question — so the model's text is folded to one line
+			// first: a multi-line command cannot add a line of its own
+			// shaped like the runtime's (lagent #7).
+			// The name is the model's text too, so the whole entry is
+			// folded, not only the detail.
+			traced := tools.OneLine(callDetail)
+			a.turnCalls = append(a.turnCalls, tools.OneLine(tc.Name+" "+callDetail))
 			if len(a.turnCalls) > turnCallsKept {
 				a.turnCalls = a.turnCalls[len(a.turnCalls)-turnCallsKept:]
 			}
@@ -1117,7 +1125,7 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 					a.loopPrevSig, a.loopStreak = sig, 1
 				}
 				if a.loopStreak >= loopThreshold && !a.loopOK[sig] {
-					detail = callDetail
+					detail = traced
 					if a.roundIntervention(ctx, "loop", detail, round, limit, roundCap) {
 						if a.loopOK == nil {
 							a.loopOK = map[string]bool{}

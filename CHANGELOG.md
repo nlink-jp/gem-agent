@@ -9,6 +9,14 @@
   the server wrote them, so a key such as `"q\n- mcp__evil__y: …"` added a
   line shaped like another tool's entry to what the librarian reads. The
   names are folded to one line like the description.
+- The progress reviewer's evidence keeps one line per tool call, and the
+  round-limit question one line for the repeated call (found with lagent
+  #7). The turn's recent calls carry each call's detail, which for a shell
+  command kept its newlines, so a command the model wrote could add a line
+  of its own shaped like the runtime's — in the reviewer's input, or in the
+  operator's question. The detail is folded to one line where it is
+  recorded, and so is the reviewer's reason and a review error before they
+  join the question.
 
 ## [0.110.4] - 2026-11-30
 
