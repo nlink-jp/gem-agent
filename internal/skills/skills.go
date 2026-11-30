@@ -30,6 +30,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -576,17 +577,21 @@ func cutRunes(s string, n int) string {
 	return string(bounded.CutRunes([]byte(s), n))
 }
 
-// oneLine joins a multi-line value into one line: each line trimmed, the
-// empty ones dropped, the rest joined by a space.
+// oneLine reduces a description to one line of printable runes: every
+// run of whitespace — a newline, U+2028 or U+0085 included — becomes one
+// space, and control and format runes are dropped. Splitting on \r and
+// \n alone let a Unicode line separator or a bidi override reach the
+// facts line in the skill author's words. The same fold as tools.OneLine,
+// kept here so skills does not import the tool registry.
 func oneLine(s string) string {
-	if !strings.ContainsAny(s, "\r\n") {
-		return s
-	}
-	var parts []string
-	for _, l := range strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == '\r' }) {
-		if l = strings.TrimSpace(l); l != "" {
-			parts = append(parts, l)
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			return -1
 		}
-	}
-	return strings.Join(parts, " ")
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
 }

@@ -17,6 +17,12 @@
   operator's question. The detail is folded to one line where it is
   recorded, and so is the reviewer's reason and a review error before they
   join the question.
+- A skill's description is folded to one line of printable characters in
+  the skills catalog. Only `\r` and `\n` were joined, so a Unicode line
+  separator (U+2028, U+0085) or a format character such as a bidi override
+  reached the catalog line in the skill author's words. Every whitespace
+  run is now one space and control and format characters are dropped, as
+  for MCP servers' text.
 
 ## [0.110.4] - 2026-11-30
 
