@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.110.5] - 2026-11-30
+
 ### Fixed
 
 - `find_tools`' catalogue keeps one line per tool when a parameter name
