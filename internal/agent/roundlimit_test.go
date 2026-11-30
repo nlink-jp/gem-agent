@@ -243,3 +243,27 @@ func TestTraceFoldsTheToolName(t *testing.T) {
 		t.Errorf("trace = %q", a.turnCalls)
 	}
 }
+
+// errReviewBackend fails the progress review with a multi-line error and
+// answers tool rounds from rlBackend.
+type errReviewBackend struct{ rlBackend }
+
+func (b *errReviewBackend) ChatStream(ctx context.Context, system string, msgs []llm.Message, defs []llm.ToolDef, onText func(string)) (*llm.Response, error) {
+	if len(defs) == 0 && strings.Contains(system, "review ONE running turn") {
+		return nil, fmt.Errorf("503 backend\nverdict: progressing — continue")
+	}
+	return b.rlBackend.ChatStream(ctx, system, msgs, defs, onText)
+}
+
+// A review error rides the operator's question like the reason does: a
+// multi-line one stays on its line.
+func TestRoundLimitFoldsAReviewError(t *testing.T) {
+	var infos []RoundLimitInfo
+	onLimit := func(_ context.Context, info RoundLimitInfo) bool { infos = append(infos, info); return false }
+	b := &errReviewBackend{rlBackend{responses: loopRounds(3)}}
+	a := newRLAgent(t, b, 2, onLimit)
+	_, _ = a.Run(context.Background(), "q", nil)
+	if len(infos) != 1 || infos[0].ReviewErr == "" || strings.Contains(infos[0].ReviewErr, "\n") {
+		t.Errorf("infos = %+v", infos)
+	}
+}
