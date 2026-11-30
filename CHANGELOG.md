@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `/settings` credits the session when automatic compaction was switched
+  off by the runtime (#7). After repeated compaction failures the runtime
+  turns it off, and the `agent.auto_compact` row showed `false` with the
+  source of the configured value (`config.toml` or `default`), as if the
+  configuration said `false`. The row now follows the live value like the
+  approval and read-only rows: `session` while it differs from startup, the
+  configured source again once `/clear` restores it.
+
 ## [0.110.3] - 2026-11-30
 
 ### Security

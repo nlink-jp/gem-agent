@@ -300,6 +300,28 @@ func TestSettingsLiveRowsCreditTheSessionForChangesMadeElsewhere(t *testing.T) {
 	}
 }
 
+// The runtime switches automatic compaction off after repeated failures
+// (#7): the row shows false and credits the session, not the
+// configuration that says true. /clear restores it, and the row is the
+// file's again.
+func TestSettingsAutoCompactCreditsARuntimeSwitchOff(t *testing.T) {
+	s := newStore(t)
+	s.cfg.Sources = map[string]string{"agent.auto_compact": config.FromFile}
+	s.ag.SetAutoCompact(true)
+	s.startValues = nil // the startup build, with the configured true
+	s.data()
+
+	s.ag.SetAutoCompact(false) // not through the panel: no session edit
+	row, _ := rowFor(s.data(), "agent.auto_compact")
+	if row.Value != "false" || row.Source != "session" {
+		t.Errorf("a switch-off outside the panel reads %+v, want false/session", row)
+	}
+	s.ag.SetAutoCompact(true)
+	if row, _ := rowFor(s.data(), "agent.auto_compact"); row.Value != "true" || row.Source != config.FromFile {
+		t.Errorf("back where it started reads %+v, want true from the file", row)
+	}
+}
+
 // One rule per row: a setting returned to its startup value reads as the
 // startup layer's again, whichever surface moved it. The panel's own
 // edit history must not outvote the value, or the same net change reads
