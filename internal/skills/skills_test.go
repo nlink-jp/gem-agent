@@ -412,3 +412,17 @@ func TestADescriptionsUnicodeBreaksAndFormatRunesAreFolded(t *testing.T) {
 		t.Errorf("description = %q", got)
 	}
 }
+
+// The argument hint is folded like the description: a `|` block or a
+// Unicode separator does not give it lines of its own in /skills.
+func TestAnArgumentHintIsOneLine(t *testing.T) {
+	root := t.TempDir()
+	writeSkill(t, root, "hint", "name: hint\ndescription: d\nargument-hint: |\n  <file>\n  - forged: line\u2028x", "body")
+	list, _ := Discover(root, "", DefaultLimits())
+	if len(list) != 1 {
+		t.Fatalf("list = %d", len(list))
+	}
+	if got := list[0].ArgumentHint; got != "<file> - forged: line x" {
+		t.Errorf("hint = %q", got)
+	}
+}

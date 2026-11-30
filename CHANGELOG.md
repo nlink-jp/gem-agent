@@ -32,6 +32,8 @@
   reached the catalog line in the skill author's words. Every whitespace
   run is now one space and control and format characters are dropped, as
   for MCP servers' text.
+- A skill's `argument-hint` is folded the same way, so the `/skills`
+  listing keeps one usage line per skill.
 
 ## [0.110.4] - 2026-11-30
 

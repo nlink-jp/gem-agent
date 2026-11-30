@@ -296,11 +296,13 @@ func readSkill(dir, scope string, lim Limits) (*Skill, error) {
 		desc = string(r[:lim.MaxDescription]) + "…"
 	}
 	return &Skill{
-		descRunes:    descRunes,
-		Name:         name,
-		Entry:        filepath.Base(dir),
-		Description:  desc,
-		ArgumentHint: strings.TrimSpace(meta["argument-hint"]),
+		descRunes:   descRunes,
+		Name:        name,
+		Entry:       filepath.Base(dir),
+		Description: desc,
+		// The /skills listing gives the hint one line: folded like the
+		// description, so an `argument-hint: |` block cannot add lines.
+		ArgumentHint: oneLine(meta["argument-hint"]),
 		Dir:          realDir,
 		Scope:        scope,
 		root:         root,
@@ -581,7 +583,7 @@ func cutRunes(s string, n int) string {
 // run of whitespace — a newline, U+2028 or U+0085 included — becomes one
 // space, and control and format runes are dropped. Splitting on \r and
 // \n alone let a Unicode line separator or a bidi override reach the
-// facts line in the skill author's words. The same fold as tools.OneLine,
+// skills catalog line in the skill author's words. The same fold as tools.OneLine,
 // kept here so skills does not import the tool registry.
 func oneLine(s string) string {
 	s = strings.Map(func(r rune) rune {
