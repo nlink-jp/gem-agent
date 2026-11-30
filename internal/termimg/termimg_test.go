@@ -1,13 +1,13 @@
 package termimg
 
 import (
-	"math/rand/v2"
 	"bytes"
 	"encoding/base64"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"strings"
 	"testing"
 

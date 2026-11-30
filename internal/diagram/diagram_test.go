@@ -246,7 +246,9 @@ func TestFencesUntouchedAndMultiple(t *testing.T) {
 }
 
 // heads counts the arrowheads in art.
-func heads(art string) int { return strings.Count(art, "►") + strings.Count(art, "◄") + strings.Count(art, "▲") + strings.Count(art, "▼") }
+func heads(art string) int {
+	return strings.Count(art, "►") + strings.Count(art, "◄") + strings.Count(art, "▲") + strings.Count(art, "▼")
+}
 
 // A '&' inside a label is text, and the label is drawn as written.
 func TestAmpersandInLabel(t *testing.T) {
@@ -306,7 +308,7 @@ func TestRenderAttemptsOnlyTheThreeTypes(t *testing.T) {
 		"sequenceDiagram\nA->>B: x": true,
 		"erDiagram\nA ||--o{ B : c": true,
 		"stateDiagram-v2\nA-->B":    false,
-		"pie\n\"a\" : 1":           false,
+		"pie\n\"a\" : 1":            false,
 		"classDiagram\nclass A":     false,
 	} {
 		if _, _, attempted := render(src); attempted != want {
