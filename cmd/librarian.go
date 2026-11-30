@@ -81,7 +81,9 @@ func librarianCatalogue(registry *tools.Registry) string {
 		if i := strings.Index(desc, "] "); strings.HasPrefix(desc, "[MCP:") && i > 0 {
 			desc = desc[i+2:]
 		}
-		desc = strings.Join(strings.Fields(desc), " ")
+		// One line per tool (lagent #3): whitespace folded, control and
+		// format runes dropped, so a description cannot add a line.
+		desc = tools.OneLine(desc)
 		var params []string
 		if props, ok := t.Parameters["properties"].(map[string]any); ok {
 			for k := range props {
@@ -198,7 +200,10 @@ func registerFindToolsTool(registry *tools.Registry, adv *mcpAdvertiser, backend
 			} else {
 				b.WriteString("Loaded — these tools are in your tool list now:\n")
 				for _, p := range ans.Tools {
-					fmt.Fprintf(&b, "  - %s: %s\n", p.Name, p.Why)
+					// The librarian's words are folded (lagent #3): it reads
+					// server descriptions, and a newline echoed into Why or
+					// Note would add a line of its own to this list.
+					fmt.Fprintf(&b, "  - %s: %s\n", p.Name, tools.OneLine(p.Why))
 				}
 			}
 			if len(ans.Flagged) > 0 {
@@ -208,7 +213,7 @@ func registerFindToolsTool(registry *tools.Registry, adv *mcpAdvertiser, backend
 				fmt.Fprintf(&b, "The librarian named %d tool(s) that do not exist; ignored.\n", len(ans.Unknown))
 			}
 			if ans.Note != "" {
-				fmt.Fprintf(&b, "Note from the librarian: %s\n", ans.Note)
+				fmt.Fprintf(&b, "Note from the librarian: %s\n", tools.OneLine(ans.Note))
 			}
 			return b.String(), nil
 		},

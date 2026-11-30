@@ -19,6 +19,11 @@
   operator instruction there — on the baseline round, the only one the
   reviewer would see. It is folded to one line before it is clipped
   (ADR-0046, amended).
+- `find_tools` keeps one line per tool, and its catalogue one line per
+  description. The librarian reads server descriptions, so it could be
+  steered to echo a newline into its reasons or its note, adding a list
+  line of its own; a description's format runes reached the librarian as
+  well. Both are folded the same way.
 
 ### Changed
 
