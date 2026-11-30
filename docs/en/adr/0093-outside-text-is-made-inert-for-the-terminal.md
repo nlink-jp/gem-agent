@@ -172,17 +172,19 @@ absence of the other.
 
 ### 3. The plain REPL and `-p`: inert on a terminal, verbatim elsewhere
 
-`runREPL` replaces the command's stdout and stderr, once, at its top, with an
-inert writer **when that stream is a terminal**, and leaves it alone otherwise.
+Before any command runs, the command's stdout and stderr are replaced with an
+inert writer **when that stream is a terminal**, and left alone otherwise.
 This is the host's own convention: `ls` prints non-graphic characters as `?`
 "by default when output is to a terminal" and raw when it is not (`ls -q` /
 `ls -w`, macOS `ls(1)`).
 
 The subcommands write to the same terminal, and `gem-agent sessions` shows
 the first line of each session's first message — text the runtime did not
-write. The root command's `PersistentPreRun` therefore wraps the streams the
-same way before any command runs (gem-agent#9, 2026-11-30); `runREPL`'s own
-call stays first in it and finds the streams already wrapped.
+write. The wrap is therefore the root command's `PersistentPreRun`, which
+cobra runs before every command, and it wraps the root's streams as well,
+since cobra prints a subcommand's error through them (gem-agent#9,
+2026-11-30). `runREPL` still calls it first thing; by then the streams are
+already wrapped and the call does nothing.
 
 ADR-0042 §4's contract — stdout is model text only — keeps its meaning for the
 consumer it was written for: a program reading a pipe or a file gets every
@@ -214,8 +216,6 @@ safe for that.
   operator runs, started without a new session, so one could open `/dev/tty`;
   that is code execution, not text this runtime shows, and outside this record.
 - **The transcript.** Verbatim by design: it is the record, and the evidence.
-- **Other subcommands** (`sessions`, `workdirs`, `trust`) print the operator's
-  own state.
 - **`!` output is covered**, because it arrives as a message. A program forced
   to colour through a pipe loses its colours and shows `[32m`-style residue;
   most programs do not colour a pipe.

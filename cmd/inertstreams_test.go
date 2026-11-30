@@ -61,24 +61,35 @@ func TestEveryCommandWritesInertToATerminal(t *testing.T) {
 		for _, k := range c.Commands() {
 			walk(k)
 		}
+		// cobra runs the nearest PersistentPreRunE or PersistentPreRun.
 		hook := c
 		for hook != nil && hook.PersistentPreRun == nil {
+			if hook.PersistentPreRunE != nil {
+				t.Errorf("%s: a PersistentPreRunE replaces the hook that makes its terminal output inert", hook.CommandPath())
+				return
+			}
 			hook = hook.Parent()
 		}
 		if hook == nil {
 			t.Errorf("%s: nothing makes its terminal output inert", c.CommandPath())
 			return
 		}
-		var out, errOut bytes.Buffer
+		// cobra prints a subcommand's error through the root's stderr.
+		var rootErr, out, errOut bytes.Buffer
+		rootCmd.SetErr(&rootErr)
 		c.SetOut(&out)
 		c.SetErr(&errOut)
 		hook.PersistentPreRun(c, nil)
 		fmt.Fprint(c.OutOrStdout(), hostileText)
 		fmt.Fprint(c.ErrOrStderr(), hostileText)
+		fmt.Fprint(rootCmd.ErrOrStderr(), hostileText)
 		c.SetOut(nil)
 		c.SetErr(nil)
-		if strings.ContainsRune(out.String(), 0x1b) || strings.ContainsRune(errOut.String(), 0x1b) {
-			t.Errorf("%s: an escape reached the terminal: stdout %q, stderr %q", c.CommandPath(), out.String(), errOut.String())
+		rootCmd.SetErr(nil)
+		for _, got := range []string{out.String(), errOut.String(), rootErr.String()} {
+			if strings.ContainsRune(got, 0x1b) {
+				t.Errorf("%s: an escape reached the terminal: %q", c.CommandPath(), got)
+			}
 		}
 	}
 	walk(rootCmd)

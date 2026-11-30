@@ -92,8 +92,14 @@ macOS only. Documentation: README.md.`,
 	// Every subcommand writes to a terminal through the inert streams
 	// too: `sessions` shows the first message of each session, which is
 	// text the runtime did not write (ADR-0093 §3). A subcommand that
-	// defines its own PersistentPreRun calls the same.
-	PersistentPreRun: func(cmd *cobra.Command, _ []string) { inertStreams(cmd, commandTerminal) },
+	// defines its own PersistentPreRun calls the same. The root's streams
+	// are wrapped too: cobra prints a subcommand's error through them.
+	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
+		inertStreams(cmd, commandTerminal)
+		if r := cmd.Root(); r != cmd {
+			inertStreams(r, commandTerminal)
+		}
+	},
 }
 
 // commandTerminal says whether a command writes to a terminal; tests
