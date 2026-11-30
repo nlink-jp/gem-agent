@@ -610,8 +610,8 @@ a new hook) is an architecture change and takes the same rows as a
 - **Server text on a line the runtime labels goes through
   `tools.OneLine`** (ADR-0046 amendment, lagent #3) — the risk reviewer's
   payload, the `mcp_load` list, and `find_tools`' list, note and librarian
-  catalogue (with the withheld reasons `/mcp` shows) are lines the runtime
-  writes, and an MCP tool description with a newline wrote lines of its
+  catalogue (its parameter names too, #8; with the withheld reasons `/mcp`
+  shows) are lines the runtime writes, and an MCP tool description with a newline wrote lines of its
   own there (a forged `operator instruction (this turn):` on the baseline
   round). The librarian reads server text, so its answer is folded too.
   Fold before `firstSentence` or a clip; the nonce wrap does not stop it,

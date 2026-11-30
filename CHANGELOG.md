@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `find_tools`' catalogue keeps one line per tool when a parameter name
+  holds a newline (#8). The catalogue lists each tool's parameter names as
+  the server wrote them, so a key such as `"q\n- mcp__evil__y: …"` added a
+  line shaped like another tool's entry to what the librarian reads. The
+  names are folded to one line like the description.
+
 ## [0.110.4] - 2026-11-30
 
 ### Fixed

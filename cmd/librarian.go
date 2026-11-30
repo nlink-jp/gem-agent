@@ -84,10 +84,12 @@ func librarianCatalogue(registry *tools.Registry) string {
 		// One line per tool (lagent #3): whitespace folded, control and
 		// format runes dropped, so a description cannot add a line.
 		desc = tools.OneLine(desc)
+		// The parameter names are the server's text too (#8): folded
+		// the same way, so a key cannot add a line either.
 		var params []string
 		if props, ok := t.Parameters["properties"].(map[string]any); ok {
 			for k := range props {
-				params = append(params, k)
+				params = append(params, tools.OneLine(k))
 			}
 			sort.Strings(params)
 		}
