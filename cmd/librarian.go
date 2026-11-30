@@ -182,7 +182,9 @@ func registerFindToolsTool(registry *tools.Registry, adv *mcpAdvertiser, backend
 			}
 			withheld := map[string]string{}
 			for _, f := range ans.Flagged {
-				withheld[f.Name] = f.Why
+				// Folded like Why and Note: /mcp shows it to the operator
+				// one line per withheld tool.
+				withheld[f.Name] = tools.OneLine(f.Why)
 			}
 			var names []string
 			for _, p := range ans.Tools {
