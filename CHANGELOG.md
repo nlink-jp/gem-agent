@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `make lint` (and so `make check`) now fails on a file `gofmt` would
+  rewrite. gofmt is a golangci-lint formatter, not a linter, and was not
+  enabled, so two test files had drifted unnoticed; they are formatted.
+
 ## [0.110.2] - 2026-11-30
 
 ### Fixed

@@ -16,3 +16,10 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+
+# gofmt is a formatter, not a linter, so `golangci-lint run` reported nothing
+# about it and two test files drifted unnoticed. Enabled here, a file gofmt
+# would rewrite fails `make lint` (and so `make check`).
+formatters:
+  enable:
+    - gofmt
