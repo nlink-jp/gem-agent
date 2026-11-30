@@ -214,3 +214,18 @@ func TestFindToolsFailsClosedAndSaysNothingToLoad(t *testing.T) {
 		t.Errorf("empty recommendation: %q %v", out, err)
 	}
 }
+
+// A parameter name is clipped like the description: a server's key of
+// any length does not ride the cached system prompt whole.
+func TestLibrarianCatalogueClipsParameterNames(t *testing.T) {
+	reg, _ := librarianRegistry(t)
+	long := strings.Repeat("k", 500)
+	if err := reg.Register(&tools.Tool{Name: "mcp__wide__x", Description: "[MCP:wide] Wide keys.", Mutating: true,
+		Parameters: map[string]any{"type": "object", "properties": map[string]any{long: map[string]any{}}},
+		Run:        func(context.Context, map[string]any) (string, error) { return "", nil }}); err != nil {
+		t.Fatal(err)
+	}
+	if cat := librarianCatalogue(reg); strings.Contains(cat, strings.Repeat("k", librarianParamCap+1)) {
+		t.Errorf("a parameter name was not clipped:\n%s", cat)
+	}
+}

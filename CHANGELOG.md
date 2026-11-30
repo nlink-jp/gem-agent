@@ -8,7 +8,9 @@
   holds a newline (#8). The catalogue lists each tool's parameter names as
   the server wrote them, so a key such as `"q\n- mcp__evil__y: …"` added a
   line shaped like another tool's entry to what the librarian reads. The
-  names are folded to one line like the description.
+  names are folded to one line like the description, and clipped to 64
+  characters: a server's key of any length rode the cached system prompt
+  whole.
 - The progress reviewer's evidence keeps one line per tool call, and the
   round-limit question one line for the repeated call (found with lagent
   #7). The turn's recent calls carry each call's detail, which for a shell

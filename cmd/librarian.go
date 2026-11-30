@@ -28,6 +28,11 @@ const FindToolsName = "find_tools"
 // description per evaluation, this pays it once per tool.
 const librarianDescriptionCap = 600
 
+// librarianParamCap bounds one parameter name in the catalogue, in runes:
+// the names ride the cached system prompt, and a server can publish a key
+// of any length.
+const librarianParamCap = 64
+
 // librarianPrompt is the fixed system prompt. The catalogue arrives
 // wrapped; the model-facing rules say what to recommend and what to
 // flag, and name no competing path.
@@ -89,7 +94,7 @@ func librarianCatalogue(registry *tools.Registry) string {
 		var params []string
 		if props, ok := t.Parameters["properties"].(map[string]any); ok {
 			for k := range props {
-				params = append(params, tools.OneLine(k))
+				params = append(params, clipRunes(tools.OneLine(k), librarianParamCap))
 			}
 			sort.Strings(params)
 		}
