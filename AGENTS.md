@@ -144,7 +144,8 @@ internal/inert/    the one predicate that makes outside text inert for a termina
                    Importers are pinned by import path to internal/tui/inert.go
                    (every message string by reflection at the top of Update, every
                    Options callback, the renderer factory) and cmd/inertstreams.go
-                   (plain REPL / -p streams, terminal only)
+                   (plain REPL / -p and every subcommand's streams via the root's
+                   PersistentPreRun, terminal only)
 internal/bounded/  the one place a read, listing or process output is capped —
                    every primitive returns the `more` fact (ADR-0073 §4)
 internal/archtest/ AST tests pinning confined opens, bounded reads and the

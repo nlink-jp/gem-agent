@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `gem-agent sessions` shows each session's first message with its control
+  characters removed when it writes to a terminal (#9). The listing
+  printed the first line of that message as it came, so an escape sequence
+  in pasted text or a `-p` prompt built from outside data reached the
+  terminal: it could write the clipboard or clear the screen. Every
+  subcommand now writes through the same inert streams the session uses;
+  a pipe or a file still gets every byte.
+
 ## [0.110.5] - 2026-11-30
 
 ### Fixed

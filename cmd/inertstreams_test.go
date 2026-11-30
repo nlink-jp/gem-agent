@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -45,4 +46,40 @@ func TestTerminalWriterRefusesANonFile(t *testing.T) {
 	if terminalWriter(&bytes.Buffer{}) {
 		t.Fatal("a bytes.Buffer was taken for a terminal")
 	}
+}
+
+// Every command writes to a terminal through the inert streams: the hook
+// that runs before it (its own PersistentPreRun or the nearest parent's)
+// wraps a terminal (ADR-0093 §3). `sessions` shows each session's first
+// message, which is text the runtime did not write.
+func TestEveryCommandWritesInertToATerminal(t *testing.T) {
+	prev := commandTerminal
+	commandTerminal = func(io.Writer) bool { return true }
+	t.Cleanup(func() { commandTerminal = prev })
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, k := range c.Commands() {
+			walk(k)
+		}
+		hook := c
+		for hook != nil && hook.PersistentPreRun == nil {
+			hook = hook.Parent()
+		}
+		if hook == nil {
+			t.Errorf("%s: nothing makes its terminal output inert", c.CommandPath())
+			return
+		}
+		var out, errOut bytes.Buffer
+		c.SetOut(&out)
+		c.SetErr(&errOut)
+		hook.PersistentPreRun(c, nil)
+		fmt.Fprint(c.OutOrStdout(), hostileText)
+		fmt.Fprint(c.ErrOrStderr(), hostileText)
+		c.SetOut(nil)
+		c.SetErr(nil)
+		if strings.ContainsRune(out.String(), 0x1b) || strings.ContainsRune(errOut.String(), 0x1b) {
+			t.Errorf("%s: an escape reached the terminal: stdout %q, stderr %q", c.CommandPath(), out.String(), errOut.String())
+		}
+	}
+	walk(rootCmd)
 }

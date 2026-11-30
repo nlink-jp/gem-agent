@@ -178,6 +178,12 @@ This is the host's own convention: `ls` prints non-graphic characters as `?`
 "by default when output is to a terminal" and raw when it is not (`ls -q` /
 `ls -w`, macOS `ls(1)`).
 
+The subcommands write to the same terminal, and `gem-agent sessions` shows
+the first line of each session's first message — text the runtime did not
+write. The root command's `PersistentPreRun` therefore wraps the streams the
+same way before any command runs (gem-agent#9, 2026-11-30); `runREPL`'s own
+call stays first in it and finds the streams already wrapped.
+
 ADR-0042 §4's contract — stdout is model text only — keeps its meaning for the
 consumer it was written for: a program reading a pipe or a file gets every
 byte. A terminal is not a consumer of bytes but a device that executes some of

@@ -19,9 +19,11 @@ import (
 // ADR-0042 §4's contract — stdout is model text only — keeps its meaning for
 // the reader it was written for: a program reading a pipe gets every byte.
 //
-// Called once, at the top of runREPL, so every later print is covered
-// without knowing it. The TUI writes to the terminal through Bubble Tea,
-// not through these streams, and makes its own text inert at its ingress.
+// Called by the root command's PersistentPreRun, before any command runs,
+// and again at the top of runREPL (a no-op there once wrapped), so every
+// later print is covered without knowing it. The TUI writes to the
+// terminal through Bubble Tea, not through these streams, and makes its own
+// text inert at its ingress.
 func inertStreams(cmd *cobra.Command, isTerminal func(io.Writer) bool) {
 	if w := cmd.OutOrStdout(); isTerminal(w) {
 		cmd.SetOut(inert.Writer(w))

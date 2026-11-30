@@ -211,10 +211,10 @@ startup gates for
 broad roots and first-seen projects, and nonce-tag isolation of all
 tool output — which also keeps the request prefix byte-stable for
 81–95% measured context-cache hits. Text the model writes, and the other
-text from outside the runtime the TUI shows, reaches the terminal with its
-control characters removed, so a prompt-injected reply cannot retitle the
-window, write the clipboard, move the cursor or disguise a command in an
-approval dialog; `-p` output stays byte-for-byte when it goes to a pipe or
+text from outside the runtime the TUI and `gem-agent sessions` show,
+reaches the terminal with its control characters removed, so a
+prompt-injected reply cannot retitle the window, write the clipboard, move
+the cursor or disguise a command in an approval dialog; `-p` output stays byte-for-byte when it goes to a pipe or
 a file.
 
 **[Sessions](docs/en/reference/sessions.md)** — full-fidelity JSONL
