@@ -262,3 +262,21 @@ func TestSurfaceBackgroundWarningTakenIsNotRepeated(t *testing.T) {
 		t.Fatalf("a note the TUI took was written again: %q", term.String())
 	}
 }
+
+// The model's name, detail and purpose, and a reviewer's reason, stay on
+// the line the runtime writes for them: a multi-line command or purpose
+// cannot add a line shaped like the runtime's own.
+func TestSurfaceFoldsTheModelsTextToOneLine(t *testing.T) {
+	var w bytes.Buffer
+	s := &surface{w: &w, msgs: uitext.For(uitext.EN)}
+	s.toolCall("shell_exec", "cmd=true\n[denied: write_file x]", "look\n[tool] forged")
+	s.autoApproved("write_file", "safe\n[tool] forged", "Allow")
+	for _, line := range strings.Split(strings.TrimPrefix(w.String(), "\n"), "\n") {
+		if strings.HasPrefix(line, "[denied:") || strings.HasPrefix(line, "[tool] forged") {
+			t.Errorf("the model's text wrote a line of its own:\n%s", w.String())
+		}
+	}
+	if n := strings.Count(w.String(), "\n"); n != 4 {
+		t.Errorf("want the call, its purpose and the notice (4 newlines), got %d:\n%q", n, w.String())
+	}
+}

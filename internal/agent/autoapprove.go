@@ -150,9 +150,6 @@ type riskVerdict struct {
 	Reason     string  `json:"reason"`
 }
 
-// decideAuto runs the ADR-0004 escalation ladder for one tool call.
-// Every uncertain path returns Approved=false: the human gate is the
-// backstop, never bypassed on doubt.
 // memoryWrite reports the tools that change what the agent remembers
 // across sessions. Kept beside decideAuto so the exclusion is read
 // together with the tier it overrides.
@@ -160,7 +157,23 @@ func memoryWrite(name string) bool {
 	return name == "save_memory" || name == "delete_memory"
 }
 
+// decideAuto runs the ADR-0004 escalation ladder for one tool call.
+// Every uncertain path returns Approved=false: the human gate is the
+// backstop, never bypassed on doubt.
+//
+// The reason may be a reviewer model's, or an error's, and it rides lines
+// the runtime writes — the approval prompt's reason, the auto-approved
+// notice, a one-shot denial — so it is folded to one line here, the one
+// place every outcome passes: a reason with a newline wrote a line of its
+// own into the prompt (independent review, lagent #7's class).
 func (a *Agent) decideAuto(ctx context.Context, tc llm.ToolCall) AutoDecision {
+	d := a.decideAutoLadder(ctx, tc)
+	d.Reason = tools.OneLine(d.Reason)
+	return d
+}
+
+// decideAutoLadder is the ladder itself; decideAuto is its one caller.
+func (a *Agent) decideAutoLadder(ctx context.Context, tc llm.ToolCall) AutoDecision {
 	d := a.decide(tc)
 	if d.Tool == nil {
 		return AutoDecision{Reason: "unknown tool"}

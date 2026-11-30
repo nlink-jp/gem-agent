@@ -1249,7 +1249,9 @@ func fmtElapsed(d time.Duration) string {
 // approval prompt.
 func (m Model) purposeText(purpose string) string {
 	if p := strings.TrimSpace(purpose); p != "" {
-		return clip(strings.ReplaceAll(p, "\n", " "), 200)
+		// Every whitespace run is one space, U+2028 and NEL included;
+		// the ingress (inert) has removed the controls already.
+		return clip(strings.Join(strings.Fields(p), " "), 200)
 	}
 	return m.msgs.PurposeNone
 }

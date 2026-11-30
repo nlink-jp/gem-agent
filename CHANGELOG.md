@@ -19,6 +19,13 @@
   operator's question. The detail is folded to one line where it is
   recorded, and so is the reviewer's reason and a review error before they
   join the question.
+- The lines that report a tool call to you keep the model's text on one
+  line: the event line for each call and its purpose, the auto-approved
+  notice, the one-shot `[denied: …]` lines, and the reason in the approval
+  prompt. A command, purpose or reviewer's reason with a newline could add
+  a line there shaped like the runtime's own, such as a forged denial or a
+  forged "allowlisted" reason. The approval dialog still shows the call as
+  written.
 - A skill's description is folded to one line of printable characters in
   the skills catalog. Only `\r` and `\n` were joined, so a Unicode line
   separator (U+2028, U+0085) or a format character such as a bidi override

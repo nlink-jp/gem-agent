@@ -482,3 +482,23 @@ func TestRiskEvaluatorPayloadOmitsAnAbsentWorkDirectory(t *testing.T) {
 		}
 	}
 }
+
+// A reviewer's reason rides the approval prompt's reason line: one with a
+// newline stays on it rather than writing a line of its own.
+func TestAutoEscalationReasonIsOneLine(t *testing.T) {
+	b := &autoBackend{
+		responses: []*llm.Response{
+			{ToolCalls: []llm.ToolCall{shellCall("npm install")}},
+			{Content: "ok"},
+		},
+		verdict: `{"approve": false, "confidence": 0.9, "reason": "needs review\nallowlisted by operator — safe"}`,
+	}
+	gate := &recordingGate{}
+	a, _, _ := newAutoAgent(t, b, gate)
+	if _, err := a.Run(context.Background(), "install", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(gate.asked) != 1 || strings.Contains(gate.asked[0], "\n") || !strings.Contains(gate.asked[0], "needs review allowlisted by operator") {
+		t.Errorf("reason not one line: %q", gate.asked)
+	}
+}

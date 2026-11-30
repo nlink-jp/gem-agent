@@ -2052,7 +2052,7 @@ func CallDetail(tc llm.ToolCall) string {
 // ClipDetail is the one-line form of an approval detail, for a place
 // that reports a call rather than asking about it.
 func ClipDetail(detail string) string {
-	return clip(strings.Join(strings.Fields(detail), " "), 300)
+	return clip(tools.OneLine(detail), 300)
 }
 
 // approvalDetailCap bounds what one approval carries, names and values

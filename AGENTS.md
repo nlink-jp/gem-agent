@@ -619,7 +619,11 @@ a new hook) is an architecture change and takes the same rows as a
   The model's own text is held to the same rule where it rides such a
   line: the activity trace (`turnCalls`, the progress reviewer's evidence)
   and the loop's detail are folded where they are recorded, and the
-  reviewer's reason before it joins the operator's question.
+  reviewer's reason before it joins the operator's question. The operator's
+  call reports fold at their own entrance: `surface.toolCall` and
+  `autoApproved`, `denyGate`, and `decideAuto` for every auto reason (the
+  approval prompt's reason line). Only the approval dialog shows a call as
+  written.
 - **Context hooks inject DATA, never instructions or typed input**
   (ADR-0069) — `session_start` (startup / resume / `/clear`) and
   `user_prompt_submit` output rides the next turn as a `hook`

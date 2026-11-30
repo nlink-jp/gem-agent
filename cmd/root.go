@@ -422,7 +422,7 @@ func effectiveCeiling(a config.AgentConfig, oneShot bool) sandbox.Ceiling {
 // ApproveOnce refuses like Approve: the answer set differs, the
 // absence of a human does not.
 func (d denyGate) ApproveOnce(toolName, detail, _, reason string) (bool, string) {
-	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", toolName, agent.ClipDetail(detail), reason)
+	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", tools.OneLine(toolName), agent.ClipDetail(detail), tools.OneLine(reason))
 	return false, ""
 }
 
@@ -430,13 +430,16 @@ func (d denyGate) ApproveOnce(toolName, detail, _, reason string) (bool, string)
 // ceiling holds and the reason goes to stderr like every other denial
 // here (ADR-0080 §4). --read-only is how a run says it meant this.
 func (d denyGate) ApproveLift(toolName, detail, _, reason string) (bool, string) {
-	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", toolName, agent.ClipDetail(detail), reason)
+	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", tools.OneLine(toolName), agent.ClipDetail(detail), tools.OneLine(reason))
 	return false, ""
 }
 
 // denyGate is the one-shot approver: it denies every mutating call with
 // a visible reason instead of blocking on an approval prompt that
 // nothing will answer.
+// Each field is folded to one line (tools.OneLine): the name, detail and
+// purpose are the model's text and the reason may be a reviewer's, and
+// any of them with a newline wrote a line shaped like another denial.
 type denyGate struct{ out io.Writer }
 
 func (d denyGate) Approve(toolName, detail, purpose, reason string, mustPrompt bool) (bool, bool, string) {
@@ -447,12 +450,12 @@ func (d denyGate) Approve(toolName, detail, purpose, reason string, mustPrompt b
 		// (ADR-0053 §3).
 		why = reason + " — nobody to ask in one-shot mode"
 	}
-	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", toolName, agent.ClipDetail(detail), why)
+	fmt.Fprintf(d.out, "[denied: %s %s — %s]\n", tools.OneLine(toolName), agent.ClipDetail(detail), tools.OneLine(why))
 	// What it wanted, on the record: a one-shot run that ends in denials
 	// is exactly the case where the operator has to reconstruct the
 	// agent's plan afterwards (ADR-0047 §5).
 	if purpose != "" {
-		fmt.Fprintf(d.out, "[denied: ↪ %s]\n", purpose)
+		fmt.Fprintf(d.out, "[denied: ↪ %s]\n", tools.OneLine(purpose))
 	}
 	// No operator, no typed reason (ADR-0060 §1): the model keeps the
 	// standing "ask the user" denial text.
