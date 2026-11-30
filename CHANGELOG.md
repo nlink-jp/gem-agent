@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.110.3] - 2026-11-30
+
+### Security
+
+- **`golang.org/x/crypto` is updated from v0.58.0 to v0.59.0** (`x/sys`,
+  `x/term`, `x/text` and `x/sync` move with it). It fixes GO-2026-5932 in
+  `x/crypto/openpgp`, a package gem-agent imports through the Vertex AI
+  SDK but whose affected code it does not call; the 0.110.0 notes recorded
+  it as having no fixed release. GO-2026-6278 in `gorilla/websocket`
+  remains, not called and fixed only in an untagged commit.
+
 ### Fixed
 
 - An MCP tool description longer than 2,000 bytes is cut on a character
@@ -23,7 +34,8 @@
   description. The librarian reads server descriptions, so it could be
   steered to echo a newline into its reasons or its note, adding a list
   line of its own; a description's format runes reached the librarian as
-  well. Both are folded the same way.
+  well. Both are folded the same way, and so is the reason a withheld tool
+  shows on `/mcp`.
 
 ### Changed
 
