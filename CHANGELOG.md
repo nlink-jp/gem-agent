@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- An MCP tool description longer than 2,000 bytes is cut on a character
+  boundary. The cut was by bytes, so a description in Japanese or another
+  multi-byte script could end inside a character.
+
 ### Changed
 
 - `make lint` (and so `make check`) now fails on a file `gofmt` would

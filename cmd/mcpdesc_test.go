@@ -1,0 +1,39 @@
+package cmd
+
+import (
+	"context"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/nlink-jp/gem-agent/internal/mcp"
+	"github.com/nlink-jp/gem-agent/internal/tools"
+)
+
+// An over-long MCP tool description is cut at maxToolDescLen bytes on a
+// rune boundary: a byte cut could stop inside a multi-byte character.
+func TestLongToolDescriptionIsCutOnARune(t *testing.T) {
+	reg, err := tools.New(t.TempDir(), func(ctx context.Context, c string) *exec.Cmd {
+		return exec.CommandContext(ctx, "/bin/true")
+	}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := "[MCP:s] "
+	desc := strings.Repeat("a", maxToolDescLen-len(prefix)-1) + "あいう"
+	if _, errs := registerMCPTools(reg, &stubCaller{name: "s"}, []mcp.Tool{{Name: "t", Description: desc}}); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	tool, ok := reg.Get("mcp__s__t")
+	if !ok {
+		t.Fatal("not registered")
+	}
+	if !utf8.ValidString(tool.Description) {
+		t.Errorf("the cut left a broken character: %q", tool.Description[len(tool.Description)-4:])
+	}
+	if len(tool.Description) != maxToolDescLen-1 {
+		t.Errorf("len = %d, want %d (the whole of what fits)", len(tool.Description), maxToolDescLen-1)
+	}
+}
