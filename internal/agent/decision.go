@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/nlink-jp/gem-agent/internal/llm"
@@ -61,6 +62,12 @@ type Decision struct {
 	// documents that promised "every MCP call asks you" were the ones
 	// in the wrong.
 	CeilingUnbounded bool
+	// Target is the name a write_file or edit_file call was judged to
+	// replace — its directory resolved, its last component as written —
+	// and "" for every other call. The write renames over that name, so
+	// a link there is replaced, not followed: two names leading to one
+	// file are two targets (ADR-0127 §3).
+	Target string
 }
 
 // ceilingKind names why a call exceeded the ceiling.
@@ -111,6 +118,22 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 		args = a.withRealPaths(tc.Args)
 	}
 	v := risk.Classify(tc.Name, mutating, args, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.AddedDirs()...)
+	if name, ok := a.writtenName(tc); ok {
+		// A write replaces the name, not what a link there points at
+		// (replaceFile renames over it): AGENTS.md kept as a link to
+		// docs/guide.md was judged as docs/guide.md, an ordinary file,
+		// and the write replaced AGENTS.md (ADR-0127 §3). The name is judged
+		// too, its directory resolved, and the stricter verdict stands.
+		na := make(map[string]any, len(args))
+		for k, x := range args {
+			na[k] = x
+		}
+		na["path"] = name
+		nv := risk.Classify(tc.Name, mutating, na, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.AddedDirs()...)
+		if guardRank(nv) > guardRank(v) {
+			v = nv
+		}
+	}
 	if tc.Name == tools.ShellExecName && !a.registry.Confined() && v.Tier != risk.Block {
 		// Unconfined mode (--no-sandbox): the approval buys none of the
 		// lane's constraints, so it is not an ordinary write-lane call
@@ -120,12 +143,46 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 			Reason: "unconfined shell (the sandbox is off): no lane bounds this command — the operator decides, not the model tier"}
 	}
 	d := Decision{Tool: tool, Mutating: mutating, Verdict: v}
+	if name, ok := a.writtenName(tc); ok {
+		d.Target = name
+	}
 	ceiling := a.Ceiling()
 	if kind, reason := overCeiling(tc.Name, mutating, laneOrDefault(tc), ceiling); kind != ceilingWithin {
 		d.OverCeiling, d.CeilingKind, d.CeilingReason = true, kind, reason
 	}
 	d.CeilingUnbounded = ceiling < sandbox.LaneOperator && strings.HasPrefix(tc.Name, mcpPrefix)
 	return d
+}
+
+// writtenName is the name a write_file or edit_file call replaces: its
+// directory resolved as the file tools resolve it, its last component as
+// written. ok is false for other calls and for a path whose directory
+// does not resolve (the write fails at the open).
+func (a *Agent) writtenName(tc llm.ToolCall) (string, bool) {
+	if tc.Name != "write_file" && tc.Name != "edit_file" {
+		return "", false
+	}
+	p, _ := tc.Args["path"].(string)
+	if p == "" {
+		return "", false
+	}
+	dir, err := a.registry.RealPath(filepath.Dir(p))
+	if err != nil || dir == "" {
+		return "", false
+	}
+	return filepath.Join(dir, filepath.Base(p)), true
+}
+
+// guardRank orders verdicts by who may let a write happen: anyone the
+// gates allow (0), the operator alone (1), no one (2).
+func guardRank(v risk.Verdict) int {
+	switch {
+	case v.Tier == risk.Block:
+		return 2
+	case v.OperatorOnly:
+		return 1
+	}
+	return 0
 }
 
 // withRealPaths returns args with `path`, `from` and every entry of `paths`

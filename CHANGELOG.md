@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A `write_file` or `edit_file` on a guarded name kept as a link to an
+  ordinary project file — `AGENTS.md -> docs/guide.md`, a
+  `.claude/settings.json` link — is the operator's to approve (#12,
+  ADR-0127 §3). The write was judged only on where the link led, an
+  ordinary file, so it ran without asking under `--auto` or after `a`/`p`,
+  and the rename replaced the guarded name. The name a write replaces is
+  judged too, and the stricter verdict stands.
+
 ## [0.110.6] - 2026-11-30
 
 ### Fixed
