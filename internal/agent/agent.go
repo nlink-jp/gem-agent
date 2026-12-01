@@ -1790,6 +1790,16 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 	// once the floor has decided, so a late Run never rebuilds the
 	// declarations by itself.
 	runCtx := tools.WithCallID(ctx, tc.ID)
+	if tc.Name == "write_file" || tc.Name == "edit_file" {
+		// The write is judged again where it lands (ADR-0127 §4): the
+		// decision above was taken on the path as it was before the
+		// prompt and the model tier had their time. Every write, whether
+		// or not its directory resolved then: a link broken at the
+		// decision and mended before the write would otherwise skip the
+		// check. With no Target, a guarded landing matches nothing and is
+		// refused.
+		runCtx = tools.WithWriteJudge(runCtx, a.writeJudge(tc, d))
+	}
 	if d.Verdict.CredentialRead {
 		// The operator answered the credential prompt above; the cage
 		// would refuse what they just allowed (ADR-0086 §2).

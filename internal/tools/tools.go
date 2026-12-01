@@ -151,8 +151,13 @@ type Registry struct {
 	laneExec     LaneExecFunc
 	enf          sandbox.Enforcement
 	shellTimeout time.Duration
-	tools        map[string]*Tool
-	order        []string
+	// toolsMu guards tools and order. They change on the turn's
+	// goroutine (an MCP reload, mcp_load), and a file write's judge reads
+	// them on the tool's own goroutine, which outlives an abandoned call
+	// (ADR-0127 §4: a concurrent map read and write ends the process).
+	toolsMu sync.RWMutex
+	tools   map[string]*Tool
+	order   []string
 	// abandoned counts tool calls the agent's floor gave up on that
 	// have not returned yet (ADR-0065 §2). It lives on the registry,
 	// not the agent, so a delegated child (Subset) shares the parent's
@@ -396,29 +401,30 @@ func (r *Registry) UseWorkDir(dir string) error {
 // its open is done. The handle is acquired under the same lock that
 // rotates it, so a retire cannot slip between the choice and the use.
 func (r *Registry) rootFor(abs string) (*os.Root, string, func(), error) {
-	root, rel, release, _, err := r.rootAndLevel(abs)
+	root, _, rel, release, _, err := r.rootAndLevel(abs)
 	return root, rel, release, err
 }
 
 // rootForWrite is rootFor for a write: a path whose innermost root is a
 // directory added read-only is refused here, whatever the verdict said
-// (ADR-0099 §1 — no write path reaches a read root).
-func (r *Registry) rootForWrite(abs string) (*os.Root, string, func(), error) {
-	root, rel, release, write, err := r.rootAndLevel(abs)
+// (ADR-0099 §1 — no write path reaches a read root). dir
+// is the root's own path as the registry spells it.
+func (r *Registry) rootForWrite(abs string) (root *os.Root, dir, rel string, release func(), err error) {
+	root, dir, rel, release, write, err := r.rootAndLevel(abs)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, "", "", nil, err
 	}
 	if !write {
 		release()
-		return nil, "", nil, fmt.Errorf("path is in a directory added read-only: %s", abs)
+		return nil, "", "", nil, fmt.Errorf("path is in a directory added read-only: %s", abs)
 	}
-	return root, rel, release, nil
+	return root, dir, rel, release, nil
 }
 
 // rootAndLevel picks the innermost root containing abs — an added write
 // root may sit inside an added read root — and reports whether it may
-// be written.
-func (r *Registry) rootAndLevel(abs string) (*os.Root, string, func(), bool, error) {
+// be written, with the root's own path.
+func (r *Registry) rootAndLevel(abs string) (*os.Root, string, string, func(), bool, error) {
 	if r.parent != nil {
 		return r.parent.rootAndLevel(abs)
 	}
@@ -444,14 +450,14 @@ func (r *Registry) rootAndLevel(abs string) (*os.Root, string, func(), bool, err
 		}
 	}
 	if best == nil {
-		return nil, "", nil, false, fmt.Errorf("path escapes the project directory: %s", abs)
+		return nil, "", "", nil, false, fmt.Errorf("path escapes the project directory: %s", abs)
 	}
 	rel, err := pathid.Rel(best.dir, abs)
 	if err != nil {
-		return nil, "", nil, false, err
+		return nil, "", "", nil, false, err
 	}
 	best.h.acquire()
-	return best.h.root, rel, best.h.release, best.write, nil
+	return best.h.root, best.dir, rel, best.h.release, best.write, nil
 }
 
 // openRead opens abs for reading through its root. os.Root resolves
@@ -492,8 +498,6 @@ func openRegular(open func(flag int) (*os.File, error)) (*os.File, error) {
 	return f, nil
 }
 
-// openWrite opens abs for writing (create, truncate) through its root,
-// creating missing parent directories inside the root.
 // replaceFile writes data to abs by creating a new file beside it and
 // renaming it into place, through the root. A write never lands in an
 // inode reached through another name: a hard link or a symlink named
@@ -501,6 +505,17 @@ func openRegular(open func(flag int) (*os.File, error)) (*os.File, error) {
 // `AGENTS.md` keeps its bytes (ADR-0073 final review R2 — the
 // name-based verdict was Safe, and the in-place write went through the
 // link).
+//
+// The deepest directory on the way that exists is opened once and
+// everything after happens inside it: the check below, the directories
+// still to make (each made and opened inside the one before), the
+// temporary file and the rename. Its path is walked only that once, so a
+// link swapped in later cannot move the write. A WriteJudge on ctx (the
+// agent installs one) is then asked about the target as that directory
+// really is: the decision was taken on the path as it was before the
+// call ran, and a directory replaced by a link in between — by a child
+// an earlier shell call left running — led a write judged an ordinary
+// project file into .git/hooks or .claude (ADR-0127 §4).
 //
 // An existing regular file keeps its own permission bits. Replacing by
 // rename installs a new inode, so the mode has to be carried across
@@ -510,24 +525,50 @@ func openRegular(open func(flag int) (*os.File, error)) (*os.File, error) {
 // two files away passed the stat'd mode and was correct (review
 // 2026-09-08, F-03). newFileMode applies only when rel does not exist,
 // and a name that is a symlink or a directory is not a mode to inherit.
-func (r *Registry) replaceFile(abs string, data []byte) error {
-	root, rel, release, err := r.rootForWrite(abs)
+func (r *Registry) replaceFile(ctx context.Context, abs string, data []byte) error {
+	root, rootDir, rel, release, err := r.rootForWrite(abs)
 	if err != nil {
 		return err
 	}
 	defer release()
-	dir := filepath.Dir(rel)
-	if dir != "." {
-		if err := root.MkdirAll(dir, 0o755); err != nil {
+	dirRel, base := filepath.Dir(rel), filepath.Base(rel)
+	// The deepest directory on the way that exists is opened and held;
+	// what is missing below it is created only after the judge, one
+	// directory at a time inside the one held. MkdirAll before the judge
+	// walked the path by name and made directories wherever a swapped
+	// link led, even for a write it then refused.
+	dir, missing, err := openDeepest(root, dirRel)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dir.Close() }()
+	if judge := writeJudge(ctx); judge != nil {
+		real, err := landingPath(root, dir, rootDir, filepath.Join(append(missing, base)...))
+		if err != nil {
+			return fmt.Errorf("could not read back where %s lands, so it was not written: %w", abs, err)
+		}
+		if err := judge(real); err != nil {
 			return err
 		}
 	}
+	// A call abandoned while it was judged writes nothing.
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w (nothing was written)", err)
+	}
+	for _, name := range missing {
+		next, err := makeDirIn(dir, name)
+		if err != nil {
+			return err
+		}
+		_ = dir.Close()
+		dir = next
+	}
 	perm, preserved := os.FileMode(newFileMode), false
-	if st, err := root.Lstat(rel); err == nil && st.Mode().IsRegular() {
+	if st, err := dir.Lstat(base); err == nil && st.Mode().IsRegular() {
 		perm, preserved = st.Mode().Perm(), true
 	}
-	tmp := filepath.Join(dir, fmt.Sprintf(".%s.gem-agent-%d.tmp", filepath.Base(rel), os.Getpid()))
-	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	tmp := fmt.Sprintf(".%s.gem-agent-%d.tmp", base, os.Getpid())
+	f, err := dir.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
@@ -540,24 +581,117 @@ func (r *Registry) replaceFile(abs string, data []byte) error {
 	if preserved {
 		if err := f.Chmod(perm); err != nil {
 			_ = f.Close()
-			_ = root.Remove(tmp)
+			_ = dir.Remove(tmp)
 			return err
 		}
 	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
-		_ = root.Remove(tmp)
+		_ = dir.Remove(tmp)
 		return err
 	}
 	if err := f.Close(); err != nil {
-		_ = root.Remove(tmp)
+		_ = dir.Remove(tmp)
 		return err
 	}
-	if err := root.Rename(tmp, rel); err != nil {
-		_ = root.Remove(tmp)
+	if err := dir.Rename(tmp, base); err != nil {
+		_ = dir.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+// openDeepest opens the deepest directory of dirRel (slash-separated,
+// inside root) that exists, and returns the components below it that do
+// not. The directories on the way are opened one at a time through the
+// one before, so the result is a directory that was on the path.
+func openDeepest(root *os.Root, dirRel string) (*os.Root, []string, error) {
+	dir, err := openDirRoot(root, ".")
+	if err != nil {
+		return nil, nil, err
+	}
+	if dirRel == "." {
+		return dir, nil, nil
+	}
+	parts := strings.Split(filepath.ToSlash(dirRel), "/")
+	for i, name := range parts {
+		next, err := openDirRoot(dir, name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return dir, parts[i:], nil
+		}
+		if err != nil {
+			_ = dir.Close()
+			return nil, nil, err
+		}
+		_ = dir.Close()
+		dir = next
+	}
+	return dir, nil, nil
+}
+
+// makeDirIn creates name in the held directory dir and opens it, and
+// checks that what it opened is the directory just made there: a link
+// put in its place between the two would lead the write elsewhere, past
+// the judge.
+func makeDirIn(dir *os.Root, name string) (*os.Root, error) {
+	if err := dir.Mkdir(name, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, err
+	}
+	next, err := openDirRoot(dir, name)
+	if err != nil {
+		return nil, err
+	}
+	here, err := heldPath(dir)
+	if err == nil {
+		var got string
+		if got, err = heldPath(next); err == nil && !pathid.Same(got, filepath.Join(here, name)) {
+			err = fmt.Errorf("%s changed while it was being created, so nothing was written", name)
+		}
+	}
+	if err != nil {
+		_ = next.Close()
+		return nil, err
+	}
+	return next, nil
+}
+
+// heldPath is the kernel's path of a held directory.
+func heldPath(h *os.Root) (string, error) {
+	f, err := h.Open(".")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	return sandbox.DescriptorPath(f)
+}
+
+// landingPath is where a write of base into the open directory dir
+// lands, spelled as the registry spells root's path (rootDir): both
+// open directories are read back from the kernel (DescriptorPath, so
+// links are resolved and the case is the volume's) and dir's place
+// under root is joined to rootDir. The rule tier compares paths with
+// the registry's spelling, so the kernel's own spelling of the project
+// (a case typed differently, /tmp for /private/tmp) would put every
+// write outside it.
+func landingPath(root, dir *os.Root, rootDir, base string) (string, error) {
+	top, err := heldPath(root)
+	if err != nil {
+		return "", err
+	}
+	here, err := heldPath(dir)
+	if err != nil {
+		return "", err
+	}
+	if !pathid.Within(top, here) {
+		// os.Root keeps every open inside the root; a directory read
+		// back outside it is not a place to judge or to write.
+		return "", fmt.Errorf("the directory read back as %s, outside %s", here, top)
+	}
+	under, err := pathid.Rel(top, here)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(rootDir, under, base), nil
 }
 
 // RealPath resolves p as the file tools will open it — inside the
@@ -804,6 +938,8 @@ func (r *Registry) roots() []string {
 // Register adds an external tool (MCP). Name collisions are errors — a
 // duplicate would silently shadow one implementation.
 func (r *Registry) Register(t *Tool) error {
+	r.toolsMu.Lock()
+	defer r.toolsMu.Unlock()
 	if _, exists := r.tools[t.Name]; exists {
 		return fmt.Errorf("tool %q already registered", t.Name)
 	}
@@ -828,6 +964,8 @@ func (r *Registry) Subset(names ...string) (*Registry, error) {
 		tools:        map[string]*Tool{},
 		abandoned:    r.abandoned, // shared: the child's abandoned calls are the session's
 	}
+	r.toolsMu.RLock()
+	defer r.toolsMu.RUnlock()
 	for _, n := range names {
 		t, ok := r.tools[n]
 		if !ok {
@@ -852,6 +990,8 @@ func (r *Registry) AbandonedRunning() int { return int(r.abandoned.Load()) }
 // reload (ADR-0039): all mcp__* adapters go before the connect path
 // re-registers the fresh set.
 func (r *Registry) RemoveByPrefix(prefix string) int {
+	r.toolsMu.Lock()
+	defer r.toolsMu.Unlock()
 	removed := 0
 	kept := r.order[:0]
 	for _, n := range r.order {
@@ -890,6 +1030,8 @@ func (r *Registry) RemoveByPrefix(prefix string) int {
 // with it, or nothing at all, and then every re-registration failed on
 // "already registered" (pre-release review of the per-server reconnect).
 func (r *Registry) Remove(names ...string) int {
+	r.toolsMu.Lock()
+	defer r.toolsMu.Unlock()
 	removed := 0
 	gone := make(map[string]bool, len(names))
 	for _, n := range names {
@@ -964,12 +1106,16 @@ func (r *Registry) Excluded(name string) bool {
 
 // Get returns a tool by name.
 func (r *Registry) Get(name string) (*Tool, bool) {
+	r.toolsMu.RLock()
+	defer r.toolsMu.RUnlock()
 	t, ok := r.tools[name]
 	return t, ok
 }
 
 // List returns tools in registration order.
 func (r *Registry) List() []*Tool {
+	r.toolsMu.RLock()
+	defer r.toolsMu.RUnlock()
 	out := make([]*Tool, 0, len(r.order))
 	for _, n := range r.order {
 		out = append(out, r.tools[n])
@@ -1753,7 +1899,7 @@ func (r *Registry) writeFile() *Tool {
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
-			if err := r.replaceFile(abs, []byte(content)); err != nil {
+			if err := r.replaceFile(ctx, abs, []byte(content)); err != nil {
 				return "", err
 			}
 			if !hasFrom {

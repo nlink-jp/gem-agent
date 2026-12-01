@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nlink-jp/gem-agent/internal/llm"
+	"github.com/nlink-jp/gem-agent/internal/pathid"
 	"github.com/nlink-jp/gem-agent/internal/risk"
 	"github.com/nlink-jp/gem-agent/internal/sandbox"
 	"github.com/nlink-jp/gem-agent/internal/tools"
@@ -152,6 +153,44 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 	}
 	d.CeilingUnbounded = ceiling < sandbox.LaneOperator && strings.HasPrefix(tc.Name, mcpPrefix)
 	return d
+}
+
+// writeJudge is the decision on a file write taken again as the write
+// lands, on real — the target as the kernel resolved it (ADR-0127 §4).
+// The decision d was taken before the call ran, on the path as it was
+// then; a directory on the way replaced by a link in between moves the
+// write somewhere d never judged. It is decide itself, on the call with
+// real for its path: one decision point. The write is refused when real
+// is judged more strictly than d was, or when it is a file only the
+// operator may write (or none may) and is not the file d judged: an
+// operator's yes to one guarded file is not a yes to another.
+func (a *Agent) writeJudge(tc llm.ToolCall, d Decision) tools.WriteJudge {
+	return func(real string) error {
+		args := make(map[string]any, len(tc.Args))
+		for k, v := range tc.Args {
+			args[k] = v
+		}
+		args["path"] = real
+		now := a.decide(llm.ToolCall{ID: tc.ID, Name: tc.Name, Args: args})
+		rank, then := guardRank(now.Verdict), guardRank(d.Verdict)
+		if rank == 0 {
+			return nil
+		}
+		if rank > then || !sameFolded(now.Target, d.Target) {
+			return fmt.Errorf("%s was judged as %s, but the directory it lands in now leads to %s (%s); "+
+				"something changed the path after the call was judged, so nothing was written",
+				tc.Name, d.Target, now.Target, now.Verdict.Reason)
+		}
+		return nil
+	}
+}
+
+// sameFolded compares two paths as the default volume does: Unicode
+// form and case folded. Both sides are spelled from the registry's
+// roots, but a component below a root may be typed in another case than
+// the volume holds it.
+func sameFolded(a, b string) bool {
+	return a != "" && strings.EqualFold(pathid.Key(a), pathid.Key(b))
 }
 
 // writtenName is the name a write_file or edit_file call replaces: its

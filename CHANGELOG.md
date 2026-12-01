@@ -15,6 +15,15 @@
   an ordinary file to write (ADR-0127 §5). Any relative path containing
   `..` was refused as an escape from the project and asked every time;
   only a `..` segment is now.
+- A `write_file` or `edit_file` lands where it was judged (#10, ADR-0127
+  §4). The call was judged on its path before it ran, and the write walked
+  the path again afterwards, so a directory on the way swapped for a link
+  in between — by a child an earlier shell command left running — led a
+  write judged an ordinary file into `.git/hooks` or `.claude`. The write
+  now holds the directory it lands in, asks the same decision again on the
+  path the kernel reads back, and refuses when that is stricter or a
+  different guarded file; directories still missing are made only after
+  that, and nothing is left behind by a refused or abandoned write.
 
 ## [0.110.6] - 2026-11-30
 

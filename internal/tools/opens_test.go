@@ -39,6 +39,7 @@ var opensThatCannotWait = map[string]string{
 	"tools.go:AddDirs":     "a session root: os.OpenRoot of a directory the operator added, once (ADR-0123 §4)",
 	"tools.go:UseWorkDir":  "a session root: os.OpenRoot of the session's work directory, once (ADR-0123 §4)",
 	"tools.go:readDirOf":   "opens \".\" of a directory already held as a root: the directory itself",
+	"tools.go:heldPath":    "opens \".\" of a directory already held as a root, to read its path back: the directory itself",
 	"tools.go:openDirRoot": "OpenRoot of name+\"/.\": resolved as a directory, anything else refused at once (ADR-0125 §1)",
 }
 
