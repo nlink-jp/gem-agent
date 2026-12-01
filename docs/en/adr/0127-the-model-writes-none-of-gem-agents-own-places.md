@@ -124,14 +124,16 @@ is replaced, not followed, so two names leading to one file are two targets.
 
 ### 4. A write is judged again where it lands, and lands where it was judged (#10)
 
-`replaceFile` opens the deepest existing directory on the way once, one component at a time, each inside the one
-before. Everything after happens inside that open directory: the check, the directories still missing, the
-temporary file, the mode and the rename. Its path is walked only that once, so a link swapped in later cannot
-move the write.
+`replaceFile` opens the deepest existing directory on the way, trying each prefix from the root (deepest first),
+and holds it. Everything after happens inside that held directory: the check, the directories still missing,
+the temporary file, the mode and the rename. Once held, it is not walked by name again, so a link swapped in
+later cannot move the write. Opening each prefix from the root, not inside the previous component, keeps a link
+that climbs out of its own directory (`packages/app/shared -> ../../shared`) an ordinary place to write.
 
 Before anything is created, it reads that directory's real path back from the kernel (`sandbox.DescriptorPath`,
 re-spelled from the registry's own spelling of the root, so a project typed in another case stays the project) and
-asks the agent's `WriteJudge`. The judge is `decide` itself, run on the call with that path. It refuses the write
+asks the agent's `WriteJudge`. The judge is `decide` run on the call with that path, plus a reading of the path
+as it is (below). It refuses the write
 when either:
 
 - the landing is judged more strictly than the call was, by who may let it happen (`guardRank`: anyone the gates
@@ -150,6 +152,9 @@ was not enough: the write lane may not move a guarded entry, but it may move an 
 `a/b/.claude` that is not pinned), so an ancestor swapped between the read-back and the second walk led that
 walk to an ordinary file while the write landed in the guarded directory held (found by the pre-release
 review). The written name is cleaned before it is judged, so `.claude/settings.json/` is that file.
+That reading calls `risk.Classify` outside `decide`, so `Agent.writeJudge` is the one exception the
+architecture test's single-decision-point rule (ADR-0072 §1.1) allows: it only adds a refusal, never a looser
+verdict.
 
 The directories still missing are made only after the judge, one at a time inside the one held. Each is checked to
 be the directory just made, by its path read back. `root.MkdirAll` before the judge walked the path by name: in

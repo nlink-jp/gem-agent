@@ -161,8 +161,9 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 // lands, on real — the target as the kernel resolved it (ADR-0127 §4).
 // The decision d was taken before the call ran, on the path as it was
 // then; a directory on the way replaced by a link in between moves the
-// write somewhere d never judged. It is decide itself, on the call with
-// real for its path: one decision point. The write is refused when real
+// write somewhere d never judged. It is decide on the call with real
+// for its path, plus a reading of real as it is (the one other caller of
+// risk.Classify the architecture test allows). The write is refused when real
 // is judged more strictly than d was, or when it is a file only the
 // operator may write (or none may) and is not the file d judged: an
 // operator's yes to one guarded file is not a yes to another.

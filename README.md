@@ -83,13 +83,14 @@ project is not told — so do not add as a write directory one above
 projects you open. gem-agent's own configuration and state
 (`~/.config/gem-agent`, `~/.local/state/gem-agent`, and the files beside a
 `--config` elsewhere), and lagent's and nagent's, stay out of the model's
-reach wherever a session starts — in `~/.config`, say: the model's shell
-commands cannot write them (an operator-lane command you approve can), a
-file tool's write there asks you even under `--auto`, and a link on the
-way to one of them is guarded too. A file write that something moved after
-it was judged, such as a directory swapped for a link, is refused and
-writes nothing. MCP servers run outside the sandbox and can still write
-there, so choose them with that in mind. Requirements: macOS (Apple
+reach wherever a session starts — in `~/.config`, say: with the sandbox
+on, the model's shell commands cannot write them (an operator-lane command
+you approve can), a file tool's write there asks you even under `--auto`,
+and a link on the way to one of them is guarded too. A file write that
+something moved after it was judged, such as a directory swapped for a
+link, is refused and writes nothing. MCP servers run outside the sandbox
+and can still write there, so choose them with that in mind. Requirements:
+macOS (Apple
 Silicon), a Google Cloud project with Vertex AI enabled, and ADC
 (`gcloud auth application-default login`) — details in
 [configuration](docs/en/reference/configuration.md).

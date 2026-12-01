@@ -997,7 +997,9 @@ a new hook) is an architecture change and takes the same rows as a
   configuration and state. One list, three enforcers: the lanes
   (`protectedRules` before the persistent names, then `reallowInside` for
   the work directory and cache), `risk.Protect` on both of `decide`'s
-  classifications (the resolved path and the written name), and
+  classifications (the resolved path and the written name) and on the
+  landing judge's reading of the read-back path as it is (`writeJudge`, the
+  one allowlisted caller of `risk.Classify` besides `decide`), and
   `RefuseRoot`. A lane rebuilt on a grant or `/clear` reads the places from
   the registry — pass `registry.Protected()`, never nil. `replaceFile`
   holds the deepest existing directory, reads its path back
