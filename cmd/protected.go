@@ -56,6 +56,13 @@ func protectedPlaces(raw sandbox.RootContext, cfgPath string) []string {
 		add(filepath.Join(raw.ConfigHome, "skills"), true)
 	}
 	add(raw.StateDir, true)
+	// The sibling runtimes' configuration homes and state directories
+	// (ADR-0127 §1): the three share projects, and a session started in
+	// ~/.config could otherwise rewrite their hooks and MCP servers'
+	// commands, which run unconfined at their next start.
+	for _, p := range siblingPlaces() {
+		add(p, true)
+	}
 	add(raw.ConfigFile, false)
 	// What gem-agent loads or writes beside the configuration file in
 	// effect, which --config may put outside the configuration home: the
@@ -94,6 +101,35 @@ func linkEntries(dir string) []string {
 	for _, e := range ents {
 		if e.Type()&os.ModeSymlink != 0 {
 			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out
+}
+
+// siblingRuntimes are the other runtimes that share projects with
+// gem-agent, with the variable that moves each one's state directory.
+var siblingRuntimes = []struct{ name, stateEnv string }{
+	{"lagent", "LAGENT_STATE_DIR"},
+	{"nagent", "NAGENT_STATE_DIR"},
+}
+
+// siblingPlaces returns the sibling runtimes' configuration homes and
+// state directories, as each of them would find them: ~/.config/<name>,
+// and $<NAME>_STATE_DIR or ~/.local/state/<name>. What a sibling's own
+// configuration points at elsewhere (`~/.config/lagent`, `~/.config/nagent`' --config, nagent's
+// runbook set) is not known here.
+func siblingPlaces() []string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return nil
+	}
+	var out []string
+	for _, s := range siblingRuntimes {
+		out = append(out, filepath.Join(home, ".config", s.name))
+		if d := os.Getenv(s.stateEnv); d != "" {
+			out = append(out, d)
+		} else {
+			out = append(out, filepath.Join(home, ".local", "state", s.name))
 		}
 	}
 	return out

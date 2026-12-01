@@ -398,7 +398,7 @@ func projectRelative(p, projectDir string) string {
 // or a config value under .git/ runs outside the sandbox on the
 // operator's next git command, and no file tool has business there.
 // The instruction files, the runtime's own configuration, the sibling
-// runtime's (.lagent.toml) and the .claude directory —
+// runtimes' (.lagent.toml, .nagent.toml) and the .claude directory —
 // sandbox.PersistentFile, the one list the write lane's profile also
 // denies (ADR-0073 §3) — are Review that only the
 // operator may answer: the edit persists into what every later session

@@ -515,3 +515,20 @@ func TestReadLaneDeniesAPlaceInTheHereDocumentDirectory(t *testing.T) {
 		t.Error("the read lane moved a protected place's parent away")
 	}
 }
+
+// The three runtimes' project files are guarded alike (ADR-0127 §1): a
+// file only one of them protects is a file the other's model may
+// rewrite.
+func TestPersistentFileHoldsEveryRuntimesProjectFile(t *testing.T) {
+	for _, f := range []string{".gem-agent.toml", ".lagent.toml", ".nagent.toml", "sub/.NAGENT.toml"} {
+		if !PersistentFile(f) {
+			t.Errorf("PersistentFile(%q) = false, want true", f)
+		}
+	}
+	rules := strings.Join(PersistentFiles("/p"), "\n")
+	for _, f := range []string{`\.gem-agent\.toml`, `\.lagent\.toml`, `\.nagent\.toml`} {
+		if !strings.Contains(rules, f) {
+			t.Errorf("the write lane's persistent names lack %s:\n%s", f, rules)
+		}
+	}
+}

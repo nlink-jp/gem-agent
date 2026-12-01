@@ -20,6 +20,12 @@
   contain one of them. A session started inside one stays confined: the
   startup probe proves the write lane in the work directory and says why
   the project is not writable.
+- The sibling runtimes' places are protected too (ADR-0127 §1): lagent and nagent's
+  configuration homes and state directories (their `*_STATE_DIR` when set),
+  so a session started in `~/.config` cannot rewrite their hooks and MCP
+  servers' commands. A project's `.nagent.toml` joins `.gem-agent.toml`
+  and `.lagent.toml` among the files the write lane cannot touch and only
+  the operator may approve.
 
 ### Fixed
 

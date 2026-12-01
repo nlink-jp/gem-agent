@@ -82,8 +82,8 @@ or exit — a project you open under it would load or run them, and that
 project is not told — so do not add as a write directory one above
 projects you open. gem-agent's own configuration and state
 (`~/.config/gem-agent`, `~/.local/state/gem-agent`, and the files beside a
-`--config` elsewhere) stay out of the model's reach wherever a session
-starts — in `~/.config`, say: shell commands cannot write them, a file
+`--config` elsewhere), and lagent's and nagent's, stay out of the model's
+reach wherever a session starts — in `~/.config`, say: shell commands cannot write them, a file
 tool's write there asks you even under `--auto`, and a link on the way to
 one of them is guarded too. A file write that something moved after it
 was judged, such as a directory swapped for a link, is refused and writes
