@@ -144,9 +144,11 @@ write is judged again, whether or not its directory resolved at the decision: a 
 before the write would otherwise skip the check.
 
 The judge runs `decide` on the read-back path, which resolves it again by name (`withRealPaths`, the written
-name). That is sound because every guarded entry the second walk could pass through is denied to the write lane by
-name: `PersistentFiles`, `.git` and the places. Nothing else in the lane can move a guarded entry between the
-read-back and the judgment.
+name), and also classifies the read-back path as it is; the stricter of the two stands. Resolving again alone
+was not enough: the write lane may not move a guarded entry, but it may move an ancestor of a nested one (an
+`a/b/.claude` that is not pinned), so an ancestor swapped between the read-back and the second walk led that
+walk to an ordinary file while the write landed in the guarded directory held (found by the pre-release
+review). The written name is cleaned before it is judged, so `.claude/settings.json/` is that file.
 
 The directories still missing are made only after the judge, one at a time inside the one held. Each is checked to
 be the directory just made, by its path read back. `root.MkdirAll` before the judge walked the path by name: in

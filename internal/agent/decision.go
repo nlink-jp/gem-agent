@@ -174,14 +174,26 @@ func (a *Agent) writeJudge(tc llm.ToolCall, d Decision) tools.WriteJudge {
 		}
 		args["path"] = real
 		now := a.decide(llm.ToolCall{ID: tc.ID, Name: tc.Name, Args: args})
-		rank, then := guardRank(now.Verdict), guardRank(d.Verdict)
-		if rank == 0 {
-			return nil
-		}
-		if rank > then || !sameFolded(now.Target, d.Target) {
-			return fmt.Errorf("%s was judged as %s, but the directory it lands in now leads to %s (%s); "+
-				"something changed the path after the call was judged, so nothing was written",
-				tc.Name, d.Target, now.Target, now.Verdict.Reason)
+		// The read-back path as it is, too: decide resolves it again by
+		// name, and an ancestor swapped between the read-back and that
+		// walk would lead the second walk to an ordinary file while the
+		// write lands in the guarded directory held (ADR-0127 §4).
+		raw := risk.Classify(tc.Name, d.Mutating, args, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.AddedDirs()...)
+		raw = risk.Protect(raw, tc.Name, args, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.Protected())
+		then := guardRank(d.Verdict)
+		for _, c := range []struct {
+			v      risk.Verdict
+			target string
+		}{{now.Verdict, now.Target}, {raw, real}} {
+			rank := guardRank(c.v)
+			if rank == 0 {
+				continue
+			}
+			if rank > then || !sameFolded(c.target, d.Target) {
+				return fmt.Errorf("%s was judged as %s, but the directory it lands in now leads to %s (%s); "+
+					"something changed the path after the call was judged, so nothing was written",
+					tc.Name, d.Target, c.target, c.v.Reason)
+			}
 		}
 		return nil
 	}
@@ -207,6 +219,9 @@ func (a *Agent) writtenName(tc llm.ToolCall) (string, bool) {
 	if p == "" {
 		return "", false
 	}
+	// Cleaned first: `.claude/settings.json/` names the file, not a file
+	// below it, and the open treats it so (ADR-0127 §3).
+	p = filepath.Clean(p)
 	dir, err := a.registry.RealPath(filepath.Dir(p))
 	if err != nil || dir == "" {
 		return "", false

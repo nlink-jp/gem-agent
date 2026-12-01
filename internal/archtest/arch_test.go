@@ -262,7 +262,8 @@ func TestOneDecisionPoint(t *testing.T) {
 		kept = append(kept, c)
 	}
 	report(t, kept, map[string]string{
-		"internal/agent Agent.decide": "the one decision point",
+		"internal/agent Agent.decide":     "the one decision point",
+		"internal/agent Agent.writeJudge": "the same decision taken again as a write lands: decide, plus a reading of the kernel's read-back path as it is, never a looser verdict (ADR-0127 §4)",
 	})
 	// And no package but the agent's may import the rule tier at all.
 	for _, imp := range importers(t, root, []string{"internal", "cmd"}, "github.com/nlink-jp/gem-agent/internal/risk") {

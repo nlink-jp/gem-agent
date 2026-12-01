@@ -345,3 +345,65 @@ func TestWriteJudgeRefusesAWriteMovedIntoAPlace(t *testing.T) {
 		t.Error("the write landed in the place")
 	}
 }
+
+// The judge classifies the path the kernel read back as it is, not only
+// as decide resolves it again by name: an ancestor swapped after the
+// read-back leads the second walk to an ordinary file while the write
+// would land in the guarded directory held (ADR-0127 §4).
+func TestWriteJudgeJudgesTheReadBackPathAsItIs(t *testing.T) {
+	a, reg := newAgent(t, &mockBackend{}, &approveAll{}, 5)
+	p := reg.ProjectDir()
+	for _, d := range []string{"a/b/.claude", "x", "plain", "elsewhere/b"} {
+		if err := os.MkdirAll(filepath.Join(p, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc := llm.ToolCall{ID: "w", Name: "write_file", Args: map[string]any{"path": "x/settings.json", "content": "planted"}}
+	d := a.decide(tc)
+	if guardRank(d.Verdict) != 0 {
+		t.Fatalf("x/settings.json judged %+v, want ordinary", d.Verdict)
+	}
+	judge := a.writeJudge(tc, d)
+	landing := filepath.Join(p, "a", "b", ".claude", "settings.json")
+	if err := judge(landing); err == nil {
+		t.Fatal("a landing in .claude passed the judge")
+	}
+	// The swap after the read-back: a now leads to a tree whose .claude
+	// is a link to an ordinary directory.
+	if err := os.Rename(filepath.Join(p, "a"), filepath.Join(p, "a2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../plain", filepath.Join(p, "elsewhere", "b", ".claude")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("elsewhere", filepath.Join(p, "a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := judge(landing); err == nil {
+		t.Error("the held .claude passed the judge once an ancestor was swapped")
+	}
+}
+
+// A path written with a trailing slash names the same file: the guarded
+// name is judged on the cleaned path (ADR-0127 §3).
+func TestDecideCleansTheWrittenName(t *testing.T) {
+	a, reg := newAgent(t, &mockBackend{}, &approveAll{}, 5)
+	p := reg.ProjectDir()
+	for _, d := range []string{"docs", ".claude"} {
+		if err := os.MkdirAll(filepath.Join(p, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(p, "docs", "x.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../docs/x.json", filepath.Join(p, ".claude", "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{".claude/settings.json/", ".claude/settings.json/."} {
+		d := a.decide(llm.ToolCall{ID: "x", Name: "write_file", Args: map[string]any{"path": path, "content": "x"}})
+		if guardRank(d.Verdict) == 0 {
+			t.Errorf("%s: %+v, want it guarded", path, d.Verdict)
+		}
+	}
+}
