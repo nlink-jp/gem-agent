@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.111.0] - 2026-12-01
+
 ### Security
 
 - gem-agent's own configuration and state stay out of the model's reach
