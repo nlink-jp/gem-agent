@@ -423,6 +423,37 @@ func persistentTarget(rel string) (Verdict, bool) {
 	return Verdict{}, false
 }
 
+// Protect raises the verdict of a file tool's write into one of
+// gem-agent's own places (ADR-0127 §2) — its configuration, its state, what
+// sits beside the configuration file, a sibling runtime's configuration
+// or state — to Review that only the operator may answer: later sessions
+// trust what is there, and a project that contains them (a session
+// started in ~/.config) would otherwise make the write an ordinary edit
+// inside the project. The session's own work directory, which lies in
+// the state directory, stays as Classify judged it. A Block stays a
+// Block. The kernel side of the same rule is sandbox.Spec.Protected.
+func Protect(v Verdict, toolName string, args map[string]any, projectDir, workDir string, places []string) Verdict {
+	if v.Tier == Block || len(places) == 0 || (toolName != "write_file" && toolName != "edit_file") {
+		return v
+	}
+	p, _ := args["path"].(string)
+	if p == "" {
+		return v
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(projectDir, p)
+	}
+	p = filepath.Clean(p)
+	if workDir != "" && withinDir(workDir, p) {
+		return v
+	}
+	if !sandbox.InProtected(p, places) && !sandbox.InProtected(aliasResolve(p), places) {
+		return v
+	}
+	return Verdict{Tier: Review, OperatorOnly: true,
+		Reason: "writes gem-agent's own configuration or state, or a sibling runtime's, which later sessions trust — the operator decides, not the model tier"}
+}
+
 // segmentSplit separates the simple commands of a shell text: pipes,
 // lists, background, and newlines — bash runs each line as a separate
 // command, so a newline is a separator like `;` (review round 4: a

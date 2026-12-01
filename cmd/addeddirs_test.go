@@ -167,7 +167,7 @@ func TestAddedRootsReachTheLanesAndSurviveClear(t *testing.T) {
 	notes := underHome(t, "notes")
 	ref := underHome(t, "ref")
 	added := []sandbox.AddedRoot{{Dir: notes, Write: true}, {Dir: ref}}
-	execFn, enf, _, err := buildExecFn(true, project, "", nil, nil, nil, added)
+	execFn, enf, _, err := buildExecFn(true, project, "", nil, nil, nil, nil, added)
 	if err != nil {
 		t.Fatalf("buildExecFn with added roots: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestClearDropsOnlyTheRootThatFailsItsProbes(t *testing.T) {
 	stale := underHome(t, "stale")
 	notes := underHome(t, "notes")
 	added := []sandbox.AddedRoot{{Dir: stale, Write: true}, {Dir: notes, Write: true}}
-	execFn, enf, _, err := buildExecFn(true, project, "", nil, nil, nil, added)
+	execFn, enf, _, err := buildExecFn(true, project, "", nil, nil, nil, nil, added)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestAddedWriteRootThatCannotBeWrittenIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
-	_, _, _, err := buildExecFn(true, t.TempDir(), "", nil, nil, nil, []sandbox.AddedRoot{{Dir: locked, Write: true}})
+	_, _, _, err := buildExecFn(true, t.TempDir(), "", nil, nil, nil, nil, []sandbox.AddedRoot{{Dir: locked, Write: true}})
 	if err == nil || !strings.Contains(err.Error(), locked) {
 		t.Errorf("an unwritable write root: %v", err)
 	}

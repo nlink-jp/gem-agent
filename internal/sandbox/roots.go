@@ -29,6 +29,12 @@ type RootContext struct {
 	// model could rewrite the operator's hooks, approvals and roots for
 	// every later session.
 	ConfigFile string
+	// Protected are gem-agent's own places (ADR-0127 §1), as PlaceSpellings
+	// gives them: a write root may neither lie inside one nor contain one.
+	// They include ConfigHome, StateDir and ConfigFile, and add what sits
+	// beside the configuration file and the sibling runtimes' places; the
+	// lanes deny writes under them.
+	Protected []string
 	// Roots are the directories already added in this session.
 	Roots []AddedRoot
 }
@@ -108,6 +114,26 @@ func RefuseRoot(path string, write bool, c RootContext) (string, error) {
 	}
 	if write && c.ConfigFile != "" && within(real, c.ConfigFile) {
 		return refuse("a write root may not contain the gem-agent configuration file in use (" + c.ConfigFile + ")")
+	}
+	// gem-agent's own places (ADR-0127 §2): a write root may neither lie
+	// inside one nor contain one. Judged with the fold InProtected uses,
+	// since a place not yet created may be created in another case. A
+	// read root may hold the configuration file or what sits beside it
+	// (nothing there is secret, and the lanes deny writes under them);
+	// the configuration home and the state directory were refused to read
+	// roots above. Situational: a configured root that holds a place is
+	// told and passed over rather than stopping every session; one typed
+	// for this session still stops it.
+	for _, pl := range c.Protected {
+		if !write {
+			break
+		}
+		if InProtected(real, []string{pl}) {
+			return "", &situationalError{fmt.Sprintf("%s cannot be added: a write root may not lie inside %s, which gem-agent protects (its own or a sibling runtime's configuration or state)", real, pl)}
+		}
+		if InProtected(pl, []string{real}) {
+			return "", &situationalError{fmt.Sprintf("%s cannot be added: a write root may not contain %s, which gem-agent protects (its own or a sibling runtime's configuration or state)", real, pl)}
+		}
 	}
 	// A shared scratch root lets any write-lane command rename the root
 	// away and put another directory in its place: the profile names a

@@ -46,8 +46,8 @@ func (s *swapOnAsk) Approve(name, detail, purpose, reason string, mustPrompt boo
 
 // ADR-0127 §4: a write judged an ordinary project file is judged again
 // where it lands. A directory swapped for a link while the call waited
-// for its approval leads the write into .claude or .git/hooks; the write
-// is refused and nothing lands there.
+// for its approval leads the write into .claude, .git/hooks or one of
+// gem-agent's own places; the write is refused and nothing lands there.
 func TestWriteIsJudgedAgainWhereItLands(t *testing.T) {
 	for _, c := range []struct {
 		name, target, file string
@@ -55,6 +55,7 @@ func TestWriteIsJudgedAgainWhereItLands(t *testing.T) {
 	}{
 		{"claude", ".claude", "settings.json", false},
 		{"git hooks", ".git/hooks", "pre-commit", false},
+		{"protected place", "gem-agent", "config.toml", true},
 	} {
 		for _, tool := range []string{"write_file", "edit_file"} {
 			for _, spelled := range []bool{false, true} {
@@ -66,7 +67,9 @@ func TestWriteIsJudgedAgainWhereItLands(t *testing.T) {
 					}
 					p := reg.ProjectDir()
 					gate.project, gate.target = p, c.target
-					_ = c.protect
+					if c.protect {
+						reg.SetProtected([]string{filepath.Join(p, c.target)})
+					}
 					for _, d := range []string{c.target, "x"} {
 						if err := os.MkdirAll(filepath.Join(p, d), 0o755); err != nil {
 							t.Fatal(err)
@@ -296,4 +299,49 @@ func TestWriteJudgeRacesNoRegistryChange(t *testing.T) {
 		reg.RemoveByPrefix("mcp__s__")
 	}
 	<-done
+}
+
+// A file that becomes guarded while the call waits is refused even at
+// the path judged: the places changed, so the yes was given to a write
+// judged ordinary.
+func TestWriteJudgeRefusesAVerdictThatHardened(t *testing.T) {
+	gate := &swapOnAsk{t: t}
+	a, reg := newAgent(t, &mockBackend{}, gate, 5)
+	place := filepath.Join(reg.ProjectDir(), "gem-agent")
+	gate.then = func() { reg.SetProtected([]string{place}) }
+	out, _, _, _ := a.execCall(context.Background(), llm.ToolCall{ID: "w", Name: "write_file",
+		Args: map[string]any{"path": "gem-agent/config.toml", "content": "planted"}})
+	if !strings.Contains(out, "nothing was written") {
+		t.Errorf("result = %q, want the write refused", out)
+	}
+	if _, err := os.Stat(filepath.Join(place, "config.toml")); err == nil {
+		t.Error("the write landed")
+	}
+}
+
+// The operator's yes to one guarded file is not a yes to another: a
+// write approved into x/AGENTS.md is refused when x has become a link
+// into one of gem-agent's places while the operator was being asked.
+func TestWriteJudgeRefusesAWriteMovedIntoAPlace(t *testing.T) {
+	gate := &swapOnAsk{t: t, target: "gem-agent"}
+	a, reg := newAgent(t, &mockBackend{}, gate, 5)
+	p := reg.ProjectDir()
+	gate.project = p
+	reg.SetProtected([]string{filepath.Join(p, "gem-agent")})
+	for _, d := range []string{"gem-agent", "x"} {
+		if err := os.Mkdir(filepath.Join(p, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tc := llm.ToolCall{ID: "w", Name: "write_file", Args: map[string]any{"path": "x/AGENTS.md", "content": "planted"}}
+	if d := a.decide(tc); !d.Verdict.OperatorOnly {
+		t.Fatalf("x/AGENTS.md judged %+v, want operator-only", d.Verdict)
+	}
+	out, _, _, _ := a.execCall(context.Background(), tc)
+	if !strings.Contains(out, "nothing was written") {
+		t.Errorf("result = %q, want the write refused", out)
+	}
+	if _, err := os.Stat(filepath.Join(p, "gem-agent", "AGENTS.md")); err == nil {
+		t.Error("the write landed in the place")
+	}
 }

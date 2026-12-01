@@ -460,6 +460,10 @@ func buildConfinement(sess *liveSession, fl runFlags, rs runSettings, adm admiss
 	// the operator typed the path and must hear it did not apply. A
 	// configured one that does not fit this session is told and skipped
 	// (ADR-0114 §1).
+	// gem-agent's own places (ADR-0127): the lanes and the file tools keep the
+	// model's writes out of them, whatever this session's project
+	// contains.
+	base := rootBaseContext(rs.cfgPath)
 	added, skippedDirs, err := resolveAddedDirs(sess.cfg, sess.projectDir, wa.workDir, rs.cfgPath, fl.addDir, fl.readDir)
 	if err != nil {
 		return confinement{}, err
@@ -474,7 +478,7 @@ func buildConfinement(sess *liveSession, fl runFlags, rs runSettings, adm admiss
 	// what changed since the previous session is said now, what this
 	// session changes at /clear and at exit.
 	sess.watch = newAddedWatch(added, sess.projectDir, sess.stderr, sess.msgs)
-	execFn, enforcement, laneNotes, err := buildExecFn(sess.sandboxOn, sess.projectDir, wa.workDir, sess.cfg.Sandbox.ReadLaneDenyExec, sess.cfg.Sandbox.Caches(), trustpin.Parents(sess.projectDir, sess.persistentSnap), rootsOf(added))
+	execFn, enforcement, laneNotes, err := buildExecFn(sess.sandboxOn, sess.projectDir, wa.workDir, sess.cfg.Sandbox.ReadLaneDenyExec, sess.cfg.Sandbox.Caches(), trustpin.Parents(sess.projectDir, sess.persistentSnap), base.Protected, rootsOf(added))
 	if err != nil {
 		return confinement{}, err
 	}
@@ -482,6 +486,11 @@ func buildConfinement(sess *liveSession, fl runFlags, rs runSettings, adm admiss
 		// The operator's opt-out (ADR-0073 §5): read-lane commands keep
 		// their cage and their prompt.
 		enforcement.ReadLane = false
+	}
+	if sess.sandboxOn && sandbox.InProtected(realOrSelf(sess.projectDir), base.Protected) {
+		// Said once, here: a rebuild at /clear or on a grant would repeat
+		// it (ADR-0127 §2).
+		laneNotes = append(laneNotes, "the project lies in gem-agent's own configuration or state, or a sibling runtime's: write-lane commands cannot write it, and file writes there are yours to approve")
 	}
 	for _, n := range laneNotes {
 		fmt.Fprintf(sess.stderr, "warning: %s\n", n)
@@ -498,6 +507,7 @@ func buildConfinement(sess *liveSession, fl runFlags, rs runSettings, adm admiss
 	// The lanes (ADR-0073): a read-lane command runs without approval
 	// only where the read lane's denials were verified on this machine;
 	// with the sandbox off every shell call is the operator's alone.
+	sess.registry.SetProtected(base.Protected)
 	sess.registry.SetLaneExec(sess.shellExec.run, enforcement)
 	if wa.workDir != "" {
 		// The file tools get the work directory as a second root, so a
@@ -518,7 +528,7 @@ func buildConfinement(sess *liveSession, fl runFlags, rs runSettings, adm admiss
 		projectDir: realOrSelf(sess.projectDir), workDir: func() string { return wa.workDir },
 		denyExec: sess.cfg.Sandbox.ReadLaneDenyExec, caches: sess.cfg.Sandbox.Caches(), readLanePrompts: sess.cfg.Sandbox.ReadLanePrompts,
 		parents: func() []string { return trustpin.Parents(sess.projectDir, sess.persistentSnap) },
-		base:    rootBaseContext(rs.cfgPath), watch: sess.watch, sources: map[string]string{}, msgs: sess.msgs,
+		base:    base, watch: sess.watch, sources: map[string]string{}, msgs: sess.msgs,
 		log: sess.log,
 	}
 	for _, a := range added {

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Security
+
+- gem-agent's own configuration and state stay out of the model's reach
+  wherever a session starts (#11, ADR-0127 §1–§2). The project of an
+  interactive session was judged only against `/`, home and home's
+  ancestors, so a session started in `~/.config`, in `~/.config/gem-agent`
+  or in `~/.local` had them inside its project: under `--auto` or after
+  `a`/`p` the model could rewrite `config.toml` (hooks and MCP servers'
+  commands, which run unconfined at the next start), the approval policy,
+  the risk rules, memory or transcripts. The configuration home, the state
+  directory, the configuration file in effect and what is loaded or
+  written beside it are now denied to the write and read lanes and are
+  the operator's to approve for the file tools, built from the names as
+  read so that a link on the way, and a skill or file kept as a link into
+  a dotfiles tree, is guarded too. A write root may not lie inside or
+  contain one of them. A session started inside one stays confined: the
+  startup probe proves the write lane in the work directory and says why
+  the project is not writable.
+
 ### Fixed
 
 - A `write_file` or `edit_file` on a guarded name kept as a link to an

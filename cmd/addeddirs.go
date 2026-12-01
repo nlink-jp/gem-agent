@@ -90,15 +90,22 @@ func indexOfRoot(roots []addedDir, dir string) int {
 // at startup and for every mid-session grant.
 func rootBaseContext(cfgPath string) sandbox.RootContext {
 	ctx := sandbox.RootContext{ConfigFile: realOrSelf(cfgPath)}
+	// The places are built from the names as gem-agent reads them, before
+	// any link is resolved: PlaceSpellings walks the links and protects
+	// each entry on the way (ADR-0127 §1).
+	raw := sandbox.RootContext{ConfigFile: cfgPath}
 	if home, err := os.UserHomeDir(); err == nil {
 		ctx.Home = realOrSelf(home)
 	}
 	if p, err := config.DefaultPath(); err == nil {
-		ctx.ConfigHome = realOrSelf(filepath.Dir(p))
+		raw.ConfigHome = filepath.Dir(p)
+		ctx.ConfigHome = realOrSelf(raw.ConfigHome)
 	}
 	if d, err := statedir.Root(); err == nil {
+		raw.StateDir = d
 		ctx.StateDir = realOrSelf(d)
 	}
+	ctx.Protected = protectedPlaces(raw, cfgPath)
 	return ctx
 }
 

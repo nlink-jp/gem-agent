@@ -536,3 +536,45 @@ func TestVerifyAddedRootsFailsAReadRootThatIsGone(t *testing.T) {
 		t.Errorf("a read root this process cannot write: %v %v", notes, err)
 	}
 }
+
+// ADR-0127 §2: a write root may neither lie inside one of gem-agent's
+// own places nor contain one — the files beside a --config among them,
+// which need not lie in the configuration home. A read root may.
+func TestRefuseRootKeepsWriteRootsOffTheProtectedPlaces(t *testing.T) {
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	base, err := os.MkdirTemp(userHome, ".gem-agent-refuse-places-test-")
+	if err != nil {
+		t.Skip("cannot create a directory under home")
+	}
+	defer func() { _ = os.RemoveAll(base) }()
+	if base, err = ResolveWriteDir(base); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"home/repo/policy.toml/sub", "home/repo/src", "home/proj"} {
+		if err := os.MkdirAll(filepath.Join(base, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := filepath.Join(base, "home/repo/policy.toml")
+	c := RootContext{Home: filepath.Join(base, "home"), ProjectDir: filepath.Join(base, "home/proj"), Protected: []string{set}}
+	for _, p := range []string{filepath.Join(base, "home/repo"), set, filepath.Join(set, "sub")} {
+		_, err := RefuseRoot(p, true, c)
+		if err == nil || !strings.Contains(err.Error(), "gem-agent protects") {
+			t.Errorf("write root %s: %v, want a refusal naming the protected place", p, err)
+		}
+		// A configured root that holds a place is passed over, not a
+		// reason to stop every session.
+		if !Situational(err) {
+			t.Errorf("write root %s: the refusal is not situational", p)
+		}
+		if _, err := RefuseRoot(p, false, c); err != nil {
+			t.Errorf("read root %s refused: %v", p, err)
+		}
+	}
+	if _, err := RefuseRoot(filepath.Join(base, "home/repo/src"), true, c); err != nil {
+		t.Errorf("a neighbour of the place refused: %v", err)
+	}
+}

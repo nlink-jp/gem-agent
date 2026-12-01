@@ -119,6 +119,7 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 		args = a.withRealPaths(tc.Args)
 	}
 	v := risk.Classify(tc.Name, mutating, args, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.AddedDirs()...)
+	v = risk.Protect(v, tc.Name, args, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.Protected())
 	if name, ok := a.writtenName(tc); ok {
 		// A write replaces the name, not what a link there points at
 		// (replaceFile renames over it): AGENTS.md kept as a link to
@@ -131,6 +132,7 @@ func (a *Agent) decide(tc llm.ToolCall) Decision {
 		}
 		na["path"] = name
 		nv := risk.Classify(tc.Name, mutating, na, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.AddedDirs()...)
+		nv = risk.Protect(nv, tc.Name, na, a.registry.ProjectDir(), a.registry.WorkDir(), a.registry.Protected())
 		if guardRank(nv) > guardRank(v) {
 			v = nv
 		}

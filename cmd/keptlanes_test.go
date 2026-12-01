@@ -85,7 +85,7 @@ func TestALaneThatReplacesItsWorkDirectoryGainsNothingAtTheRebuild(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fn, enf, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn, enf, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil || !enf.Confined {
 		t.Fatalf("the first build: %+v, %v", enf, err)
 	}
@@ -98,7 +98,7 @@ func TestALaneThatReplacesItsWorkDirectoryGainsNothingAtTheRebuild(t *testing.T)
 	if st, err := os.Lstat(work); err != nil || st.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("the work directory was not replaced by a link: %v, %v", st, err)
 	}
-	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil || !enf2.Confined {
 		t.Fatalf("the rebuild after the replacement: %+v, %v", enf2, err)
 	}
@@ -131,14 +131,14 @@ func TestATemporaryDirectoryReplacedByALinkIsNotWhereTheLanesWrite(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fn, enf, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn, enf, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil || !enf.Confined {
 		t.Fatalf("the first build: %+v, %v", enf, err)
 	}
 	if err := laneRun(t, fn, sandbox.LaneWrite, "cd / && mv "+tmp+" "+filepath.Join(proj, "old-tmp")+" && ln -s "+target+" "+tmp); err != nil {
 		t.Fatalf("the write lane could not replace the temporary directory: the replacement was not exercised (%v)", err)
 	}
-	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil || !enf2.Confined {
 		t.Fatalf("the rebuild: %+v, %v", enf2, err)
 	}
@@ -159,14 +159,14 @@ func TestAWorkDirectoryThatIsGoneIsBuiltOnAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fn, _, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn, _, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := laneRun(t, fn, sandbox.LaneWrite, "cd / && rm -rf "+work); err != nil {
 		t.Fatalf("the write lane could not remove its work directory (%v)", err)
 	}
-	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil)
+	fn2, enf2, _, _, err := buildLanes(true, proj, work, nil, nil, nil, nil, nil)
 	if err != nil || !enf2.Confined {
 		t.Fatalf("the rebuild after the removal: %+v, %v", enf2, err)
 	}

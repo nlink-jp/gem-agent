@@ -37,7 +37,7 @@ func TestRotateWorkDirMovesEveryConsumer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	execFn, enf, _, err := buildExecFn(true, project, oldWork, nil, nil, nil, nil)
+	execFn, enf, _, err := buildExecFn(true, project, oldWork, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -72,7 +72,13 @@ Dropbox・OneDrive・iCloud Drive のフォルダも write のディレクトリ
 リンクを通した完全なパスも実パスと同じに届きます（`~` そのものは展開しません）。write の
 ディレクトリに指示ファイルや git の hooks が現れたら、次の `/clear` か終了時に
 知らせます — その下で開くプロジェクトはそれを読み込むか実行し、そのプロジェクト
-には知らされないので、開くプロジェクトの上位を write で足さないでください。動作要件は macOS
+には知らされないので、開くプロジェクトの上位を write で足さないでください。gem-agent
+自身の設定と状態（`~/.config/gem-agent`・`~/.local/state/gem-agent`、よそにある `--config` の
+隣のファイル）は、セッションをどこで始めても（たとえば `~/.config` でも）モデルの手が
+届きません。シェルのコマンドはそこに書けず、ファイルのツールの書き込みは `--auto` でも
+あなたに尋ね、そこへ至る途中のリンクも守ります。判定の後に何かが動かしたファイルの
+書き込み（ディレクトリをリンクに差し替えたなど）は断られ、何も書きません。MCP
+サーバーはサンドボックスの外で走るので、そこにも書けます。それを踏まえて選んでください。動作要件は macOS
 （Apple Silicon）、Vertex AI が有効な Google Cloud プロジェクト、ADC
 （`gcloud auth application-default login`）— 詳細は
 [設定](docs/ja/reference/configuration.ja.md)。

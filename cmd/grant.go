@@ -54,7 +54,7 @@ type dirGranter struct {
 	notice func(string)
 	// build is buildLanes; a test replaces it to act while the probes
 	// run.
-	build func(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents []string, added []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error)
+	build func(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents, protected []string, added []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error)
 }
 
 func (g *dirGranter) text() *uitext.Messages {
@@ -274,7 +274,7 @@ func (g *dirGranter) grant(ctx context.Context, path string, write bool, source 
 		}
 		// The build's notes repeat what startup already said; only the
 		// probes' leftovers are news (ADR-0107 §4).
-		fn, enf, _, leftovers, err = build(g.sandboxOn, g.projectDir, g.workDir(), g.denyExec, g.caches, g.parents(), next)
+		fn, enf, _, leftovers, err = build(g.sandboxOn, g.projectDir, g.workDir(), g.denyExec, g.caches, g.parents(), g.registry.Protected(), next)
 		if err != nil {
 			_ = root.Close()
 			return "", g.tellLeftovers(source, leftovers, fmt.Errorf(m.GrantNotAddedFmt, canonical, err), &notices)

@@ -359,10 +359,10 @@ func TestGrantCancelledMidVerificationAndClearRace(t *testing.T) {
 	// The call is cancelled while the profiles are built and probed —
 	// after the first check passed (review of v0.94.0, #9).
 	probed := false
-	g.build = func(on bool, p, w string, d []string, c map[string]string, pp []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+	g.build = func(on bool, p, w string, d []string, c map[string]string, pp, pr []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
 		probed = true
 		cancel()
-		return buildLanes(on, p, w, d, c, pp, a)
+		return buildLanes(on, p, w, d, c, pp, pr, a)
 	}
 	if _, err := g.grant(ctx, notes, true, "request", g.currentEpoch(), nil); !errors.Is(err, errDropped) || !probed {
 		t.Errorf("a grant cancelled mid-verification: %v (probed %v)", err, probed)
@@ -499,7 +499,7 @@ func TestGrantInAnUnconfinedSessionKeepsTheRunner(t *testing.T) {
 	}
 	g.shellExec.set(unconfined)
 	g.registry.SetLaneExec(g.shellExec.run, sandbox.Enforcement{})
-	g.build = func(bool, string, string, []string, map[string]string, []string, []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+	g.build = func(bool, string, string, []string, map[string]string, []string, []string, []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
 		t.Error("an unconfined session built and probed a profile")
 		return nil, sandbox.Enforcement{}, nil, nil, errors.New("unexpected")
 	}
@@ -620,8 +620,8 @@ func TestGrantReportsTheProbesLeftovers(t *testing.T) {
 	stuck := []string{"/x/.gem-agent-root-probe-1"}
 	leftover := sandbox.LeftoverNote(stuck)
 	fail := false
-	g.build = func(on bool, p, w string, d []string, c map[string]string, pp []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
-		fn, enf, _, _, err := buildLanes(on, p, w, d, c, pp, a)
+	g.build = func(on bool, p, w string, d []string, c map[string]string, pp, pr []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+		fn, enf, _, _, err := buildLanes(on, p, w, d, c, pp, pr, a)
 		if fail {
 			return nil, sandbox.Enforcement{}, nil, stuck, errors.New("probe failed")
 		}
@@ -654,16 +654,16 @@ func TestGrantReportsTheProbesLeftovers(t *testing.T) {
 	// The two other exits that do not commit (pre-release review): a
 	// build whose enforcement changed, and a grant dropped mid-probe.
 	fail, notices = false, nil
-	g.build = func(on bool, p, w string, d []string, c map[string]string, pp []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
-		fn, _, _, _, err := buildLanes(on, p, w, d, c, pp, a)
+	g.build = func(on bool, p, w string, d []string, c map[string]string, pp, pr []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+		fn, _, _, _, err := buildLanes(on, p, w, d, c, pp, pr, a)
 		return fn, sandbox.Enforcement{}, nil, stuck, err
 	}
 	if _, err := g.grant(context.Background(), underHome(t, "changed"), true, "slash", g.currentEpoch(), nil); err == nil || !strings.Contains(err.Error(), leftover) {
 		t.Errorf("a grant whose enforcement changed: err %v, want the leftover", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	g.build = func(on bool, p, w string, d []string, c map[string]string, pp []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
-		fn, enf, _, _, err := buildLanes(on, p, w, d, c, pp, a)
+	g.build = func(on bool, p, w string, d []string, c map[string]string, pp, pr []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+		fn, enf, _, _, err := buildLanes(on, p, w, d, c, pp, pr, a)
 		cancel()
 		return fn, enf, nil, stuck, err
 	}
@@ -718,11 +718,11 @@ func TestGrantSendsNoticesAfterReleasingTheLock(t *testing.T) {
 	g, _, _ := newTestGranter(t, nil, false)
 	stuck := []string{"/x/probe"}
 	fail := false
-	g.build = func(on bool, p, w string, d []string, c map[string]string, pp []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+	g.build = func(on bool, p, w string, d []string, c map[string]string, pp, pr []string, a []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
 		if fail {
 			return nil, sandbox.Enforcement{}, nil, stuck, errors.New("refused")
 		}
-		fn, enf, notes, left, err := buildLanes(on, p, w, d, c, pp, a)
+		fn, enf, notes, left, err := buildLanes(on, p, w, d, c, pp, pr, a)
 		return fn, enf, notes, append(left, stuck...), err
 	}
 	sends := 0
@@ -748,7 +748,7 @@ func TestGrantSendsNoticesAfterReleasingTheLock(t *testing.T) {
 	g.notice = func(string) { t.Error("a typed grant sent a notice") }
 	cancelled, cancel := context.WithCancel(context.Background())
 	calls := 0
-	g.build = func(bool, string, string, []string, map[string]string, []string, []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
+	g.build = func(bool, string, string, []string, map[string]string, []string, []string, []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, []string, error) {
 		calls++
 		cancel()
 		return nil, g.registry.Enforcement(), nil, stuck, nil

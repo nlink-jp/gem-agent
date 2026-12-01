@@ -124,6 +124,12 @@ type Spec struct {
 	// names denied to the write lane; a read root is written by no lane.
 	// The read lane reads both, even under a tree it denies for reach.
 	Added []AddedRoot
+	// Protected are gem-agent's own places (ADR-0127 §1), resolved by
+	// PlaceSpellings: the write and read lanes write nothing under them,
+	// whatever root contains them. The session's own work directory and
+	// approved-lane cache, which live in the state directory, stay
+	// writable as before.
+	Protected []string
 }
 
 // AddedRoot is one directory the operator added as a root (ADR-0099
@@ -542,6 +548,12 @@ func LaneProfile(lane Lane, spec Spec) (string, error) {
 	// lane's Library toolchain trees) re-opened a .env inside that tree
 	// (review of ADR-0099, #4).
 	if lane == LaneWrite {
+		// gem-agent's own places (ADR-0127 §2), and the re-allow of the
+		// session's own work directory and cache inside the state
+		// directory — before the persistent names, so a re-allowed subpath
+		// never re-opens an AGENTS.md or a hook below it (last match wins).
+		b.WriteString(protectedRules(spec.Protected, writeDirs))
+		b.WriteString(reallowInside(spec.Protected, spec.WorkDir, spec.ApprovedCacheRoot))
 		b.WriteString("(deny file-write*\n")
 		for _, f := range PersistentFiles(spec.ProjectDir) {
 			fmt.Fprintf(&b, "    %s\n", f)
@@ -584,6 +596,10 @@ func LaneProfile(lane Lane, spec Spec) (string, error) {
 		fmt.Fprintf(&b, "    (subpath %s)\n", sbplString(filepath.Clean(a.Dir)))
 	}
 	b.WriteString(")\n")
+	// gem-agent's own places (ADR-0127 §2): the shared here-document directory
+	// may hold a state directory; the private scratch, inside the work
+	// directory, is re-allowed just below.
+	b.WriteString(protectedRules(spec.Protected, append(append([]string{}, writeDirs...), "/private/var/tmp")))
 	if spec.ReadScratch != "" {
 		fmt.Fprintf(&b, "(allow file-write* (subpath %s))\n", sbplString(filepath.Clean(spec.ReadScratch)))
 	}
@@ -884,6 +900,22 @@ func VerifyWriteLane(profile string, spec Spec) (leftovers []string, err error) 
 	}
 	persistent := filepath.Join(probeDir, "AGENTS.md")
 	plain := filepath.Join(probeDir, "plain")
+	if InProtected(spec.ProjectDir, spec.Protected) {
+		// A project inside one of gem-agent's own places (ADR-0127 §2) is
+		// written by no write-lane command, by design: the ordinary write
+		// is proved in the work directory, which the lane allows again.
+		// With no work directory there is no ordinary place to prove; the
+		// persistent-name probe still tells a cage from none.
+		plain = ""
+		if spec.WorkDir != "" {
+			plainDir, err := os.MkdirTemp(spec.WorkDir, ".gem-agent-lane-probe-*")
+			if err != nil {
+				return nil, fmt.Errorf("cannot create a probe directory in the work directory: %w", err)
+			}
+			plain = filepath.Join(plainDir, "plain")
+			defer func() { leftovers = append(leftovers, removeProbes(plain, plainDir)...) }()
+		}
+	}
 	defer func() { leftovers = append(leftovers, removeProbes(persistent, plain, probeDir)...) }()
 	run := func(sandboxed bool, command string) error {
 		var cmd *exec.Cmd
@@ -914,8 +946,10 @@ func VerifyWriteLane(profile string, spec Spec) (leftovers []string, err error) 
 			return nil, fmt.Errorf("the write lane allowed %s", m.what)
 		}
 	}
-	if err := run(true, "echo x > "+shellQuote(plain)); err != nil {
-		return nil, fmt.Errorf("the write lane cannot write an ordinary project file: %w", err)
+	if plain != "" {
+		if err := run(true, "echo x > "+shellQuote(plain)); err != nil {
+			return nil, fmt.Errorf("the write lane cannot write an ordinary project file: %w", err)
+		}
 	}
 	if err := run(true, "/usr/bin/true"); err != nil {
 		return nil, fmt.Errorf("the write lane cannot run a program: %w", err)

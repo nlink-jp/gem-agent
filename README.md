@@ -80,7 +80,15 @@ real path (`~` itself is not expanded). Instruction files and git
 hooks that appear in a write directory are reported at the next `/clear`
 or exit — a project you open under it would load or run them, and that
 project is not told — so do not add as a write directory one above
-projects you open. Requirements: macOS (Apple
+projects you open. gem-agent's own configuration and state
+(`~/.config/gem-agent`, `~/.local/state/gem-agent`, and the files beside a
+`--config` elsewhere) stay out of the model's reach wherever a session
+starts — in `~/.config`, say: shell commands cannot write them, a file
+tool's write there asks you even under `--auto`, and a link on the way to
+one of them is guarded too. A file write that something moved after it
+was judged, such as a directory swapped for a link, is refused and writes
+nothing. MCP servers run outside the sandbox and can still write there, so
+choose them with that in mind. Requirements: macOS (Apple
 Silicon), a Google Cloud project with Vertex AI enabled, and ADC
 (`gcloud auth application-default login`) — details in
 [configuration](docs/en/reference/configuration.md).
