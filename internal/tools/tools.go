@@ -621,30 +621,32 @@ func (r *Registry) replaceFile(ctx context.Context, abs string, data []byte) err
 
 // openDeepest opens the deepest directory of dirRel (slash-separated,
 // inside root) that exists, and returns the components below it that do
-// not. The directories on the way are opened one at a time through the
-// one before, so the result is a directory that was on the path.
+// not. Each prefix is opened from root, so a link on the way is followed
+// as the root follows it — `packages/app/shared -> ../../shared` reaches
+// the project's own shared/, which an open inside the previous
+// component's root refused as an escape from it. What is held is the
+// directory the write lands in; replaceFile reads its path back from the
+// kernel and judges that, so how it was reached does not matter.
 func openDeepest(root *os.Root, dirRel string) (*os.Root, []string, error) {
+	if dirRel == "." {
+		dir, err := openDirRoot(root, ".")
+		return dir, nil, err
+	}
+	parts := strings.Split(filepath.ToSlash(dirRel), "/")
+	for i := len(parts); i > 0; i-- {
+		dir, err := openDirRoot(root, strings.Join(parts[:i], "/"))
+		if err == nil {
+			return dir, parts[i:], nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, err
+		}
+	}
 	dir, err := openDirRoot(root, ".")
 	if err != nil {
 		return nil, nil, err
 	}
-	if dirRel == "." {
-		return dir, nil, nil
-	}
-	parts := strings.Split(filepath.ToSlash(dirRel), "/")
-	for i, name := range parts {
-		next, err := openDirRoot(dir, name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return dir, parts[i:], nil
-		}
-		if err != nil {
-			_ = dir.Close()
-			return nil, nil, err
-		}
-		_ = dir.Close()
-		dir = next
-	}
-	return dir, nil, nil
+	return dir, parts, nil
 }
 
 // makeDirIn creates name in the held directory dir and opens it, and
