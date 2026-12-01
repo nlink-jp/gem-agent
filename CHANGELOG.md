@@ -11,6 +11,10 @@
   ordinary file, so it ran without asking under `--auto` or after `a`/`p`,
   and the rename replaced the guarded name. The name a write replaces is
   judged too, and the stricter verdict stands.
+- A file whose name holds two dots, such as `notes..md` or `v1..2.txt`, is
+  an ordinary file to write (ADR-0127 §5). Any relative path containing
+  `..` was refused as an escape from the project and asked every time;
+  only a `..` segment is now.
 
 ## [0.110.6] - 2026-11-30
 
