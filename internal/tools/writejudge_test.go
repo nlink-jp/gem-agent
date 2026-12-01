@@ -235,3 +235,18 @@ func TestWriteThroughALinkThatClimbsStaysOrdinary(t *testing.T) {
 		}
 	}
 }
+
+// A Subset registry reads its parent's protected places (ADR-0127 §2): a
+// child that writes would otherwise lose them without a word.
+func TestSubsetReadsItsParentsProtectedPlaces(t *testing.T) {
+	r := newRegistry(t)
+	place := filepath.Join(r.ProjectDir(), "guarded")
+	r.SetProtected([]string{place})
+	sub, err := r.Subset("read_file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sub.Protected(); len(got) != 1 || got[0] != place {
+		t.Errorf("Subset's places = %v, want %v", got, []string{place})
+	}
+}

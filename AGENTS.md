@@ -993,7 +993,7 @@ a new hook) is an architecture change and takes the same rows as a
   each link and protects its entry): the configuration home, the state
   directory, the configuration file in effect and its `policy.toml`
   (with `.tmp` / `.lock`) and risk rules, every entry of the configuration
-  home, the state directory and `skills/` that is a link, and lagent's and nagent's's
+  home, the state directory and `skills/` (the siblings' too) that is a link, and lagent's and nagent's
   configuration and state. One list, three enforcers: the lanes
   (`protectedRules` before the persistent names, then `reallowInside` for
   the work directory and cache), `risk.Protect` on both of `decide`'s

@@ -86,7 +86,8 @@ and what it leads to, is a place of its own. The global skills directory (`<conf
 the same way, one level down: `cmd/skills.go` documents one directory per skill there, which invites a link per
 skill into a dotfiles tree, and every later session loads a skill's `SKILL.md` as instructions. Every entry is
 read, with no cap: a cap would leave the links past it unprotected, and the state directory grows by one entry per
-project. Deeper links are not read, and lead out unprotected (§6).
+project. The siblings' skills directories (`~/.config/<sibling>/skills`) are read the same way. Deeper
+links are not read, and lead out unprotected (§6).
 
 ### 2. One rule, three enforcers
 

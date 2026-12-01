@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -18,7 +19,18 @@ func TestProtectedPlacesHoldTheSiblings(t *testing.T) {
 	moved := underHome(t, "moved")
 	t.Setenv("NAGENT_STATE_DIR", moved)
 	t.Setenv("LAGENT_STATE_DIR", "")
+	// One of lagent's skills kept as a link into a dotfiles tree.
+	dot := underHome(t, "dot")
+	if err := os.MkdirAll(filepath.Join(home, ".config", "lagent", "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dot, filepath.Join(home, ".config", "lagent", "skills", "b")); err != nil {
+		t.Fatal(err)
+	}
 	places := rootBaseContext("").Protected
+	if !sandbox.InProtected(sandbox.ResolvePlace(filepath.Join(dot, "SKILL.md")), places) {
+		t.Errorf("the places %v lack lagent's skill kept as a link", places)
+	}
 	for _, want := range []string{
 		filepath.Join(home, ".config", "lagent", "config.toml"),
 		filepath.Join(home, ".config", "nagent", "hooks.toml"),
