@@ -7,6 +7,9 @@
 - Release archives no longer contain the absolute paths of the machine that built
   them (`go build -trimpath`), and `make verify-release` refuses an
   archive that does.
+- `golang.org/x/net` is v0.64.0, which fixes GO-2026-7051 (excessive CPU use while
+  processing internationalized host names). `govulncheck` reports the call as
+  reachable from this tool.
 
 ## [0.111.0] - 2026-12-01
 
