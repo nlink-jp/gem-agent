@@ -15,14 +15,14 @@ NOTARY_PROFILE    ?= nlink-jp-notary
 
 build:
 	@mkdir -p $(DIST_DIR)
-	go build $(LDFLAGS) -o $(DIST_DIR)/$(BINARY) .
+	go build -trimpath $(LDFLAGS) -o $(DIST_DIR)/$(BINARY) .
 	@scripts/codesign-darwin.sh $(DIST_DIR)/$(BINARY) "$(CODESIGN_IDENTITY)"
 
 # gem-agent is macOS-only by design (sandbox-exec based isolation);
 # darwin ships arm64 only per the org Release Archive Standard.
 build-all:
 	@mkdir -p $(DIST_DIR)
-	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build $(LDFLAGS) -o $(DIST_DIR)/$(BINARY)-darwin-arm64 .
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath $(LDFLAGS) -o $(DIST_DIR)/$(BINARY)-darwin-arm64 .
 	@scripts/codesign-darwin.sh $(DIST_DIR)/$(BINARY)-darwin-arm64 "$(CODESIGN_IDENTITY)" "$(BINARY)"
 
 ## package: Archive the darwin build with the canonical binary name +
@@ -80,6 +80,7 @@ verify-release:
 		fi; \
 		rm -rf "$$tmp"; \
 		exit $$rc
+	@scripts/verify-build-paths.py "$(DIST_DIR)" "$(VERSION)"
 	@echo "verify-release: OK ($(VERSION), notarized, unpacks, runs, reports its version)"
 
 test:

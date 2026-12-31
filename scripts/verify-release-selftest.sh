@@ -86,6 +86,11 @@ expect fail "a binary that exits non-zero"
 stage_zip "echo \"$BIN version v0.0.0-other\""
 expect fail "a binary from another tag"
 
+# A binary that carries this machine's home directory, as one built without
+# -trimpath does. It runs and reports the right version all the same.
+stage_zip "echo \"$BIN version $V\" # built in $HOME/src"
+expect fail "a binary naming this machine's paths"
+
 # The good one, so a gate that rejects everything is not mistaken for a
 # working gate.
 stage_zip "echo \"$BIN version $V\""
@@ -95,4 +100,4 @@ if [ "$failures" -ne 0 ]; then
 	echo "verify-release-selftest: $failures case(s) failed"
 	exit 1
 fi
-echo "verify-release-selftest: OK (6 cases)"
+echo "verify-release-selftest: OK (7 cases)"
